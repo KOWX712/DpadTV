@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 class HomeFeed(private val host: MainActivity) {
 
     internal var recommendItems: List<DoubanItem> = emptyList()
-    internal var mediaType = "movie"
+    internal var mediaType = "tv"
     internal var recommendPage = 0
     internal var recommendTag = "热门"
     internal var isLoadingMore = false
