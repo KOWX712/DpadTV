@@ -1,6 +1,7 @@
-package com.dpadtv.client
+package com.dpadtv.client.util
 
 import android.os.SystemClock
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
@@ -65,6 +66,7 @@ class NetSpeedMeter(
  * 套在上游（网络）数据源外层的计数代理，Media3 数据源的薄装饰器。
  * 只做计时与计数，open/read/close 全部原样转发给上游。
  */
+@UnstableApi
 class MeteredDataSource(
     private val upstream: DataSource,
     private val meter: NetSpeedMeter,

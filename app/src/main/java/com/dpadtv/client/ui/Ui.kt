@@ -1,4 +1,4 @@
-package com.dpadtv.client
+package com.dpadtv.client.ui
 
 import android.content.Context
 import android.graphics.drawable.Drawable
@@ -17,22 +17,22 @@ import android.graphics.drawable.InsetDrawable
 object Ui {
 
     /* 背景分三层：页面底 / 卡片 / 浮起的控件 */
-    val BG = 0xFF0B101A.toInt()
-    val SURFACE = 0xFF141C2A.toInt()
-    val SURFACE_HI = 0xFF1E293B.toInt()
-    val STROKE = 0xFF2A3A52.toInt()
+    const val BG = 0xFF0B101A.toInt()
+    const val SURFACE = 0xFF141C2A.toInt()
+    const val SURFACE_HI = 0xFF1E293B.toInt()
+    const val STROKE = 0xFF2A3A52.toInt()
 
     /* 文字按重要程度分三级（再加一级极弱用于页脚） */
-    val TEXT = 0xFFF1F5F9.toInt()
-    val TEXT_DIM = 0xFF94A3B8.toInt()
-    val TEXT_FAINT = 0xFF64748B.toInt()
+    const val TEXT = 0xFFF1F5F9.toInt()
+    const val TEXT_DIM = 0xFF94A3B8.toInt()
+    const val TEXT_FAINT = 0xFF64748B.toInt()
 
     /* 强调色与语义色 */
-    val ACCENT = 0xFF38BDF8.toInt()
-    val ON_ACCENT = 0xFF04121B.toInt()
-    val BRIGHT = 0xFFE0F2FE.toInt()
-    val DANGER = 0xFFF87171.toInt()
-    val OK = 0xFF4ADE80.toInt()
+    const val ACCENT = 0xFF38BDF8.toInt()
+    const val ON_ACCENT = 0xFF04121B.toInt()
+    const val BRIGHT = 0xFFE0F2FE.toInt()
+    const val DANGER = 0xFFF87171.toInt()
+    const val OK = 0xFF4ADE80.toInt()
 
     /* 间距（dp） */
     const val PAD_H = 40

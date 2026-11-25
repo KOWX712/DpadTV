@@ -1,5 +1,7 @@
-package com.dpadtv.client
+package com.dpadtv.client.data
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -122,7 +124,7 @@ class Api(baseUrl: String) {
         if (code !in 200..299) {
             val err = try {
                 conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ""
             }
             throw HttpError(code, err)
@@ -244,7 +246,7 @@ class Api(baseUrl: String) {
     /** 首页推荐。字段名在服务端可能是 list/subjects、cover/pic/img，这里做容错。 */
     fun douban(type: String, tag: String, pageStart: Int, pageSize: Int): List<DoubanItem> {
         val path = "/api/douban?type=" + enc(type) + "&tag=" + enc(tag) +
-            "&pageStart=" + pageStart + "&pageSize=" + pageSize
+                "&pageStart=" + pageStart + "&pageSize=" + pageSize
         val root = JSONObject(readBody(open(path)))
         // 实测返回 {"items":[{id,title,cover,rating,isTv}]}；list/subjects 仅作兼容
         val arr = root.optJSONArray("items")
@@ -289,7 +291,7 @@ class Api(baseUrl: String) {
             conn.readTimeout = 15000
             cookie?.let { conn.setRequestProperty("Cookie", it) }
             if (conn.responseCode !in 200..299) null else conn.inputStream.use { it.readBytes() }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         } finally {
             conn.disconnect()
@@ -322,6 +324,7 @@ class Api(baseUrl: String) {
      * liveSubscriptions / liveSelectedUrls 都是这个意思。一次请求把两者都取回来，
      * 免得「同步完片源有了、直播页还是空的」。
      */
+    @RequiresApi(Build.VERSION_CODES.N)
     fun importSubscription(url: String): Pair<List<SourceConfig>, List<LiveSource>> {
         val text = readBody(open("/api/source-list?url=" + enc(url)))
         return parseSourceList(text) to parseLiveSources(text)
@@ -331,6 +334,7 @@ class Api(baseUrl: String) {
      * 从一份订阅/导出 JSON 里抠出直播源（名字 + 地址）。
      * 订阅里的 liveSources 每条都带 name，丢掉名字界面上就只剩一长串链接。
      */
+    @RequiresApi(Build.VERSION_CODES.N)
     fun parseLiveSources(text: String): List<LiveSource> {
         val out = LinkedHashMap<String, LiveSource>()
         runCatching {
@@ -354,6 +358,7 @@ class Api(baseUrl: String) {
     }
 
     /** 只要地址的旧接口 */
+    @RequiresApi(Build.VERSION_CODES.N)
     fun parseLiveUrls(text: String): List<String> = parseLiveSources(text).map { it.url }
 
     /** 探测一个流是否还能播：能拿到响应头就算活（HLS 的 .m3u8 一般 200/206） */
@@ -367,7 +372,7 @@ class Api(baseUrl: String) {
             conn.setRequestProperty("Range", "bytes=0-2047")
             conn.setRequestProperty("User-Agent", "DpadTV-Android")
             conn.responseCode in 200..399
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         } finally {
             runCatching { conn?.disconnect() }
@@ -379,10 +384,10 @@ class Api(baseUrl: String) {
         exportSources(text)?.let { return it }
         val root = try {
             JSONObject(text)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             try {
                 JSONObject().put("sources", JSONArray(text))
-            } catch (e2: Exception) {
+            } catch (_: Exception) {
                 return emptyList()
             }
         }
@@ -412,7 +417,7 @@ class Api(baseUrl: String) {
     private fun exportState(text: String): JSONObject? {
         val root = try {
             JSONObject(text)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return null
         }
         val data = root.optJSONObject("data") ?: return null
@@ -420,7 +425,7 @@ class Api(baseUrl: String) {
         if (inner.isEmpty()) return null
         return try {
             JSONObject(inner).optJSONObject("state") ?: return null
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -438,7 +443,7 @@ class Api(baseUrl: String) {
         if (selected == null || selected.length() == 0) return byKey.values.toList()
         val ordered = (0 until selected.length()).mapNotNull { byKey[selected.optString(it, "")] }
         // selectedKeys 里一个都对不上时，退回全部（宁多勿少，用户可在 App 里删）
-        return if (ordered.isEmpty()) byKey.values.toList() else ordered
+        return ordered.ifEmpty { byKey.values.toList() }
     }
 
     /** 同一份导出文件里的直播源（M3U 订阅地址）。 */

@@ -1,10 +1,11 @@
-package com.dpadtv.client
+package com.dpadtv.client.util
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import com.dpadtv.client.data.Api
 import java.util.concurrent.Executors
 
 /**
@@ -50,10 +51,11 @@ class ImageLoader(private val api: Api) {
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         return try {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-        } catch (e: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             null
         }
     }
+
     /** 清空内存中的海报缓存，返回清掉的张数 */
     fun clearCache(): Int {
         val n = cache.size()

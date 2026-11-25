@@ -2,12 +2,17 @@
 agp = "9.5.3"
 zxing = "3.5.4"
 coroutines = "1.11.0"
+annotation = "1.11.0"
+activity = "1.13.0"
 media3 = "1.11.1"
 
 [libraries]
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+
+annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
+activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activity" }
 
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }

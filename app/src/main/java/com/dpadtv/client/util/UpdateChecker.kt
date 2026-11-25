@@ -1,4 +1,4 @@
-package com.dpadtv.client
+package com.dpadtv.client.util
 
 import android.os.Handler
 import android.os.Looper
@@ -46,7 +46,7 @@ object UpdateChecker {
                 } else {
                     null
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
             Handler(Looper.getMainLooper()).post { onResult(info) }

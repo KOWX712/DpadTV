@@ -1,9 +1,11 @@
-package com.dpadtv.client
+package com.dpadtv.client.util
 
 import android.content.Context
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.database.StandaloneDatabaseProvider
+import com.dpadtv.client.data.Prefs
 import java.io.File
 
 /**
@@ -14,6 +16,7 @@ import java.io.File
  *
  * 约束：SimpleCache 在一个进程里只能有一个实例（内部有文件锁），所以做成单例。
  */
+@UnstableApi
 object PlaybackCache {
 
     /** 默认上限 2GB；实际值可在设置里改（Prefs.cacheLimitMb） */

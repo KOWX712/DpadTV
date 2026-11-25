@@ -90,6 +90,8 @@ android {
 }
 
 dependencies {
+    implementation(libs.annotation)
+    implementation(libs.activity.ktx)
     implementation(libs.kotlinx.coroutines.android)
     // 原生播放：ExoPlayer 对 HLS 的容错远好于 MediaPlayer，H.265 取决于 SoC 硬解
     implementation(libs.media3.exoplayer)

@@ -1,4 +1,4 @@
-package com.dpadtv.client
+package com.dpadtv.client.util
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -7,6 +7,7 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -49,16 +50,17 @@ class QrAddServer(
         }
         // ② 退回：遍历网卡，跳过常见虚拟/隧道网卡，优先私网段
         runCatching {
-            val candidates = java.net.NetworkInterface.getNetworkInterfaces().toList()
+            val candidates = NetworkInterface.getNetworkInterfaces().asSequence().toList()
+                .asSequence()
                 .filter { it.isUp && !it.isLoopback }
                 .filterNot { n ->
                     val name = n.name.lowercase()
                     name.startsWith("tun") || name.startsWith("tap") || name.startsWith("ppp") ||
-                        name.startsWith("rmnet") || name.contains("vpn") || name.startsWith("dummy")
+                            name.startsWith("rmnet") || name.contains("vpn") || name.startsWith("dummy")
                 }
                 .flatMap { it.inetAddresses.toList() }
                 .filterIsInstance<Inet4Address>()
-                .mapNotNull { it.hostAddress }
+                .mapNotNull { it.hostAddress }.toList()
             val preferred = candidates.firstOrNull { it.startsWith("192.168.") }
                 ?: candidates.firstOrNull { it.startsWith("10.") }
                 ?: candidates.firstOrNull { ip ->
@@ -72,8 +74,7 @@ class QrAddServer(
     }
 
     fun start(): Boolean {
-        if (running) return true
-        return try {
+        return running || try {
             serverSocket = ServerSocket().apply {
                 reuseAddress = true
                 bind(InetSocketAddress(port))
@@ -81,7 +82,7 @@ class QrAddServer(
             running = true
             thread(isDaemon = true) { acceptLoop() }
             true
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         }
     }
@@ -96,7 +97,7 @@ class QrAddServer(
         while (running) {
             val client = try {
                 serverSocket?.accept() ?: break
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 break
             }
             thread(isDaemon = true) { runCatching { handle(client) } }
@@ -129,7 +130,7 @@ class QrAddServer(
                     val text = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
                     val count = try {
                         onImport(text)
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         -1
                     }
                     respond(
@@ -141,6 +142,7 @@ class QrAddServer(
                         },
                     )
                 }
+
                 else -> respondHtml(out, page())
             }
         }
@@ -161,16 +163,16 @@ class QrAddServer(
         respondHtml(
             out,
             "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
-                "<body style='font:17px/1.7 system-ui;padding:28px;background:#0b101a;color:#e5e7eb'>" +
-                "<h2 style='margin:0 0 12px'>$message</h2>" +
-                "<p><a style='color:#38bdf8;text-decoration:none' href='/'>← 返回再传一个</a></p></body>",
+                    "<body style='font:17px/1.7 system-ui;padding:28px;background:#0b101a;color:#e5e7eb'>" +
+                    "<h2 style='margin:0 0 12px'>$message</h2>" +
+                    "<p><a style='color:#38bdf8;text-decoration:none' href='/'>← 返回再传一个</a></p></body>",
         )
     }
 
     private fun respondHtml(out: OutputStream, html: String) {
         val bytes = html.toByteArray(Charsets.UTF_8)
         val header = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
-            "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
         out.write(header.toByteArray(Charsets.UTF_8))
         out.write(bytes)
         out.flush()

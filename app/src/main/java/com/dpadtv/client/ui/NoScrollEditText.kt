@@ -1,4 +1,4 @@
-package com.dpadtv.client
+package com.dpadtv.client.ui
 
 import android.content.Context
 import android.util.AttributeSet
