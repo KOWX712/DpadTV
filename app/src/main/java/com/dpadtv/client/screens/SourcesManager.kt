@@ -1,7 +1,6 @@
 package com.dpadtv.client.screens
 
 import android.app.AlertDialog
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -9,7 +8,6 @@ import android.widget.BaseAdapter
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
 import com.dpadtv.client.MainActivity
@@ -87,7 +85,6 @@ class SourcesManager(private val host: MainActivity) {
     }.getOrNull()
 
     /** 片源管理：列表为主，导入走独立页面；每条可编辑/停用/上移下移/测试/删除 */
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun showSources(): Unit = host.run {
         // 记录来源：从设置页进来的，返回时回设置；从首页进来的回首页。
         // 导入流程内部会多次回到这里（输入页 → 片源管理），这些情况要沿用原来的来源，
@@ -294,7 +291,6 @@ class SourcesManager(private val host: MainActivity) {
     }
 
     /** 批量操作：平时用不到，但不给入口就只能一个个点 */
-    @RequiresApi(Build.VERSION_CODES.N)
     private fun sourceBulkActions(): Unit = host.run {
         val onlyAvail = prefs.searchOnlyAvailable
         val actions = arrayOf(
@@ -576,7 +572,6 @@ class SourcesManager(private val host: MainActivity) {
     }
 
     /** 添加片源：应用内列表（不是弹窗） */
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun showAddSource(): Unit = host.run {
         currentScreen = "addsource"
 

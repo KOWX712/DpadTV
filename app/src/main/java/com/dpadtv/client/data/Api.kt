@@ -1,7 +1,5 @@
 package com.dpadtv.client.data
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -324,7 +322,6 @@ class Api(baseUrl: String) {
      * liveSubscriptions / liveSelectedUrls 都是这个意思。一次请求把两者都取回来，
      * 免得「同步完片源有了、直播页还是空的」。
      */
-    @RequiresApi(Build.VERSION_CODES.N)
     fun importSubscription(url: String): Pair<List<SourceConfig>, List<LiveSource>> {
         val text = readBody(open("/api/source-list?url=" + enc(url)))
         return parseSourceList(text) to parseLiveSources(text)
@@ -334,7 +331,6 @@ class Api(baseUrl: String) {
      * 从一份订阅/导出 JSON 里抠出直播源（名字 + 地址）。
      * 订阅里的 liveSources 每条都带 name，丢掉名字界面上就只剩一长串链接。
      */
-    @RequiresApi(Build.VERSION_CODES.N)
     fun parseLiveSources(text: String): List<LiveSource> {
         val out = LinkedHashMap<String, LiveSource>()
         runCatching {
@@ -358,7 +354,6 @@ class Api(baseUrl: String) {
     }
 
     /** 只要地址的旧接口 */
-    @RequiresApi(Build.VERSION_CODES.N)
     fun parseLiveUrls(text: String): List<String> = parseLiveSources(text).map { it.url }
 
     /** 探测一个流是否还能播：能拿到响应头就算活（HLS 的 .m3u8 一般 200/206） */

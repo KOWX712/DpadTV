@@ -3,7 +3,6 @@ package com.dpadtv.client
 import android.Manifest
 import android.app.AlertDialog
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -16,7 +15,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import com.dpadtv.client.data.Api
 import com.dpadtv.client.data.AppStatus
 import com.dpadtv.client.data.Channel
@@ -78,21 +76,14 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) {
                 toast("没有存储权限，读不到 U 盘文件")
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            } else
                 showFileBrowser()
-            } else {
-                toast("系统版本过低，无法浏览文件")
-            }
         }
 
     private val openDocumentLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                importPickedDocument(uri)
-            } else {
-                toast("系统版本过低，无法导入该文件")
-            }
+            importPickedDocument(uri)
         }
 
     internal fun requestStoragePermission() =
@@ -100,7 +91,6 @@ class MainActivity : ComponentActivity() {
 
     internal fun openDocument() = openDocumentLauncher.launch(arrayOf("*/*"))
 
-    @RequiresApi(Build.VERSION_CODES.N)
     private fun importPickedDocument(uri: Uri) {
         runApi("读取文件…", {
             contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
@@ -113,7 +103,6 @@ class MainActivity : ComponentActivity() {
     /** 设置页是否展开「服务器连接」区块。已连接时默认收起（低频操作不占首屏） */
 
 
-    @RequiresApi(Build.VERSION_CODES.N)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
@@ -374,18 +363,14 @@ class MainActivity : ComponentActivity() {
     internal fun showBoot() = bootSetup.showBoot()
     internal fun autoConnect() = bootSetup.autoConnect()
     internal fun seedFromServer(st: AppStatus, extraSources: List<SourceConfig> = emptyList()) = bootSetup.seedFromServer(st, extraSources)
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun importText(text: String) = bootSetup.importText(text)
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun pickJsonFile() = bootSetup.pickJsonFile()
     internal fun ensureReadPermission(): Boolean = bootSetup.ensureReadPermission()
     internal fun isImportableFile(name: String): Boolean = bootSetup.isImportableFile(name)
     internal fun findReadableStorageRoot(): String? = bootSetup.findReadableStorageRoot()
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun showFileBrowser(path: String = bootSetup.browsePath) = bootSetup.showFileBrowser(path)
     internal fun showSetup() = bootSetup.showSetup()
     internal fun showSetupCompact() = bootSetup.showSetupCompact()
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun inputPage(
         title: String,
         hint: String,
@@ -395,13 +380,10 @@ class MainActivity : ComponentActivity() {
         onOk: (String) -> Unit,
     ) = bootSetup.inputPage(title, hint, value, multiline, backTo, onOk)
 
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun importServerConfig() = bootSetup.importServerConfig()
 
     /* sourcesManager 方法派发 */
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun showSources() = sourcesManager.showSources()
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun showAddSource() = sourcesManager.showAddSource()
     internal fun showManualAdd() = sourcesManager.showManualAdd()
     internal fun testSource(s: SourceConfig) = sourcesManager.testSource(s)

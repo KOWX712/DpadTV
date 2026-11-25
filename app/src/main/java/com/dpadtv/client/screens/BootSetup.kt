@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.annotation.RequiresApi
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.data.AppStatus
 import com.dpadtv.client.data.LiveSource
@@ -126,7 +125,6 @@ class BootSetup(private val host: MainActivity) {
      * 所有导入入口最终都走这里：一份文本 → 片源（含网页版导出格式）→ 直播源。
      * 导入是「按 URL 去重追加」，重复导入不会产生重复项。
      */
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun importText(text: String): Unit = host.run {
         val sources = api.parseSourceList(text)
         val lives = api.parseLiveSources(text)
@@ -158,7 +156,6 @@ class BootSetup(private val host: MainActivity) {
     }
 
     /** 用系统文件选择器（SAF）读 JSON：不需要任何存储权限，U 盘/下载目录都能选。 */
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun pickJsonFile(): Unit = host.run {
         try {
             openDocument()
@@ -221,7 +218,6 @@ class BootSetup(private val host: MainActivity) {
         return null
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
     @SuppressLint("SdCardPath")
     internal fun showFileBrowser(path: String = browsePath): Unit = host.run {
         currentScreen = "files"
@@ -433,7 +429,6 @@ class BootSetup(private val host: MainActivity) {
         input.requestFocus()
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
     internal fun importServerConfig(): Unit = host.run {
         runApi("读取服务器配置…", {
             val st = api.status()

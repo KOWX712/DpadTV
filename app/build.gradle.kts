@@ -23,8 +23,7 @@ android {
 
     defaultConfig {
         applicationId = "com.dpadtv.client"
-        // 23 = Android 6.0：Media3 的下限之上，老盒子都能装
-        minSdk = 23
+        minSdk = 26
         targetSdk = 37
         versionCode = 104
         versionName = "1.3.1"

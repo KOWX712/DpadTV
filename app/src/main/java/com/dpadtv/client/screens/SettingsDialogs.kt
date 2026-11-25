@@ -9,6 +9,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.OptIn
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import androidx.media3.common.util.UnstableApi
 import com.dpadtv.client.BuildConfig
 import com.dpadtv.client.MainActivity
@@ -388,10 +390,10 @@ class SettingsDialogs(private val host: MainActivity) {
                 val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
                     url, com.google.zxing.BarcodeFormat.QR_CODE, sizePx, sizePx,
                 )
-                android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                createBitmap(sizePx, sizePx).also { b ->
                     for (x in 0 until sizePx) {
                         for (y in 0 until sizePx) {
-                            b.setPixel(x, y, if (matrix.get(x, y)) 0xFF04121B.toInt() else 0xFFFFFFFF.toInt())
+                            b[x, y] = if (matrix.get(x, y)) 0xFF04121B.toInt() else 0xFFFFFFFF.toInt()
                         }
                     }
                 }
