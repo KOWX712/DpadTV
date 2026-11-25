@@ -1,7 +1,7 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application")
+    alias(libs.plugins.android.application)
 }
 
 // 本机私有默认值（local.properties 不入库）。开源仓库里不含任何真实地址或密码。
@@ -12,8 +12,13 @@ val localProps = Properties().apply {
 
 android {
     namespace = "com.dpadtv.client"
+
+    buildToolsVersion = "37.0.0"
+
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
@@ -32,8 +37,8 @@ android {
     val ksKeyAlias = localProps.getProperty("dpadtv.keyAlias")
     val ksKeyPass = localProps.getProperty("dpadtv.keyPassword")
     val hasSigning = !ksPath.isNullOrBlank() && !ksStorePass.isNullOrBlank() &&
-        !ksKeyAlias.isNullOrBlank() && !ksKeyPass.isNullOrBlank() &&
-        rootProject.file(ksPath).exists()
+            !ksKeyAlias.isNullOrBlank() && !ksKeyPass.isNullOrBlank() &&
+            rootProject.file(ksPath).exists()
 
     signingConfigs {
         if (hasSigning) {
@@ -85,11 +90,11 @@ android {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation(libs.kotlinx.coroutines.android)
     // 原生播放：ExoPlayer 对 HLS 的容错远好于 MediaPlayer，H.265 取决于 SoC 硬解
-    implementation("androidx.media3:media3-exoplayer:1.9.4")
-    implementation("androidx.media3:media3-exoplayer-hls:1.9.4")
-    implementation("androidx.media3:media3-ui:1.9.4")
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.ui)
     // 二维码生成（纯 Java，仅 core，不含 Android 集成包）
-    implementation("com.google.zxing:core:3.5.3")
+    implementation(libs.zxing.core)
 }
