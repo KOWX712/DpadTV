@@ -13,7 +13,42 @@ data class HistoryEntry(
     val durationMs: Long,
     val updatedAt: Long,
     val cover: String = "",
+    val seriesTitle: String = "",
+    val itemUrls: List<String> = emptyList(),
+    val itemTitles: List<String> = emptyList(),
+    val episodeIndex: Int = 0,
 )
+
+private fun HistoryEntry.toJson(): JSONObject = JSONObject()
+    .put("title", title)
+    .put("playUrl", playUrl)
+    .put("positionMs", positionMs)
+    .put("durationMs", durationMs)
+    .put("updatedAt", updatedAt)
+    .put("cover", cover)
+    .put("seriesTitle", seriesTitle)
+    .put("itemUrls", JSONArray(itemUrls))
+    .put("itemTitles", JSONArray(itemTitles))
+    .put("episodeIndex", episodeIndex)
+
+private fun historyEntryFromJson(o: JSONObject): HistoryEntry {
+    fun stringList(key: String): List<String> {
+        val arr = o.optJSONArray(key) ?: return emptyList()
+        return (0 until arr.length()).map { arr.optString(it) }
+    }
+    return HistoryEntry(
+        title = o.optString("title", ""),
+        playUrl = o.optString("playUrl", ""),
+        positionMs = o.optLong("positionMs", 0),
+        durationMs = o.optLong("durationMs", 0),
+        updatedAt = o.optLong("updatedAt", 0),
+        cover = o.optString("cover", ""),
+        seriesTitle = o.optString("seriesTitle", ""),
+        itemUrls = stringList("itemUrls"),
+        itemTitles = stringList("itemTitles"),
+        episodeIndex = o.optInt("episodeIndex", 0),
+    )
+}
 
 /** 本地配置：服务器、会话 Cookie、片源列表。全部存在应用私有 SharedPreferences。 */
 class Prefs(ctx: Context) {
@@ -175,63 +210,63 @@ class Prefs(ctx: Context) {
             val arr = JSONArray(text)
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val url = o.optString("playUrl", "")
-                if (url.isEmpty()) continue
-                out.add(
-                    HistoryEntry(
-                        title = o.optString("title", ""),
-                        playUrl = url,
-                        positionMs = o.optLong("positionMs", 0),
-                        durationMs = o.optLong("durationMs", 0),
-                        updatedAt = o.optLong("updatedAt", 0),
-                        cover = o.optString("cover", ""),
-                    ),
-                )
+                val entry = historyEntryFromJson(o)
+                if (entry.playUrl.isEmpty()) continue
+                out.add(entry)
             }
         } catch (_: Exception) {
         }
         return out
     }
 
-    /** 写入/更新一条历史（按播放地址去重，最近观看排最前，最多 40 条）。 */
+    /**
+     * 写入/更新一条历史：同一部剧/电影只留一条，内容为「当前看到的那一集」。
+     * 每集自己的续播进度仍按地址单独存（progressOf），所以换集不会丢掉上一集的位置。
+     * 最近观看排最前，最多 40 部。
+     */
     fun upsertHistory(entry: HistoryEntry) {
+        val current = history()
+        // 先按「同一部片」找。老记录没有 seriesTitle，退回按地址找，
+        // 这样从历史页续播老记录时不会凭空多出一条。
+        val existing = current.firstOrNull {
+            entry.seriesTitle.isNotEmpty() && it.seriesTitle == entry.seriesTitle
+        } ?: current.firstOrNull { it.playUrl == entry.playUrl }
         // 从历史页进入播放时拿不到封面（传的是旧记录里的空值），
-        // 这里保留已有封面，避免"点一次历史，海报就没了"
-        val existing = history().firstOrNull { it.playUrl == entry.playUrl }
-        val merged = if (entry.cover.isEmpty() && existing != null) {
-            entry.copy(cover = existing.cover, title = entry.title.ifEmpty { existing.title })
+        // 这里保留已有封面，避免"点一次历史，海报就没了"。
+        // 老记录没有整季信息；新记录写进来时若某字段为空，保留老值。
+        val merged = if (existing != null) {
+            entry.copy(
+                cover = entry.cover.ifEmpty { existing.cover },
+                title = entry.title.ifEmpty { existing.title },
+                seriesTitle = entry.seriesTitle.ifEmpty { existing.seriesTitle },
+                itemUrls = entry.itemUrls.ifEmpty { existing.itemUrls },
+                itemTitles = entry.itemTitles.ifEmpty { existing.itemTitles },
+                episodeIndex = if (entry.itemUrls.isEmpty() && existing.itemUrls.isNotEmpty()) {
+                    existing.episodeIndex
+                } else {
+                    entry.episodeIndex
+                },
+            )
         } else {
             entry
         }
-        val list = history().filterNot { it.playUrl == merged.playUrl }.toMutableList()
+        // 清掉同一部片以前按集存下的旧条目（升级上来的历史里会有），只留这一条
+        val seriesUrls = merged.itemUrls.toHashSet()
+        val list = current.filterNot { old ->
+            old.playUrl == merged.playUrl ||
+                    (entry.seriesTitle.isNotEmpty() && old.seriesTitle == entry.seriesTitle) ||
+                    (seriesUrls.isNotEmpty() && old.playUrl in seriesUrls)
+        }.toMutableList()
         list.add(0, merged)
         while (list.size > 40) list.removeAt(list.size - 1)
         val arr = JSONArray()
-        list.forEach { e ->
-            arr.put(
-                JSONObject().put("title", e.title)
-                    .put("playUrl", e.playUrl)
-                    .put("positionMs", e.positionMs)
-                    .put("durationMs", e.durationMs)
-                    .put("updatedAt", e.updatedAt)
-                    .put("cover", e.cover),
-            )
-        }
+        list.forEach { arr.put(it.toJson()) }
         sp.edit { putString("history", arr.toString()) }
     }
 
     fun removeHistory(playUrl: String) {
         val arr = JSONArray()
-        history().filterNot { it.playUrl == playUrl }.forEach { e ->
-            arr.put(
-                JSONObject().put("title", e.title)
-                    .put("playUrl", e.playUrl)
-                    .put("positionMs", e.positionMs)
-                    .put("durationMs", e.durationMs)
-                    .put("updatedAt", e.updatedAt)
-                    .put("cover", e.cover),
-            )
-        }
+        history().filterNot { it.playUrl == playUrl }.forEach { arr.put(it.toJson()) }
         sp.edit { putString("history", arr.toString()) }
     }
 
@@ -369,16 +404,7 @@ class Prefs(ctx: Context) {
         if (idx < 0) return
         list[idx] = list[idx].copy(cover = cover)
         val arr = JSONArray()
-        list.forEach { e ->
-            arr.put(
-                JSONObject().put("title", e.title)
-                    .put("playUrl", e.playUrl)
-                    .put("positionMs", e.positionMs)
-                    .put("durationMs", e.durationMs)
-                    .put("updatedAt", e.updatedAt)
-                    .put("cover", e.cover),
-            )
-        }
+        list.forEach { arr.put(it.toJson()) }
         sp.edit { putString("history", arr.toString()) }
     }
 }

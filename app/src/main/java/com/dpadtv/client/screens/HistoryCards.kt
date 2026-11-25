@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.LinearLayout
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.data.HistoryEntry
 import com.dpadtv.client.ui.PosterHolder
 import com.dpadtv.client.ui.bindPoster
 import com.dpadtv.client.ui.buildPoster
@@ -72,12 +73,12 @@ class HistoryCards(private val host: MainActivity) {
                     h.title,
                     meta = formatTime(h.positionMs) + " / " + formatTime(h.durationMs),
                 )
-                holder.cell.setOnClickListener { play(h.playUrl, h.title) }
+                holder.cell.setOnClickListener { resume(h) }
                 return holder.cell
             }
         }
         grid.setOnItemClickListener { _, _, pos, _ ->
-            items2.getOrNull(pos)?.let { play(it.playUrl, it.title) }
+            items2.getOrNull(pos)?.let { resume(it) }
         }
         grid.setOnItemLongClickListener { _, _, pos, _ ->
             prefs.removeHistory(items2[pos].playUrl)
@@ -104,6 +105,20 @@ class HistoryCards(private val host: MainActivity) {
 
         setScreen(col)
         col.post { col.findFocus() ?: col.requestFocus() }
+    }
+
+    private fun resume(h: HistoryEntry) = host.run {
+        if (h.itemUrls.size > 1 && h.episodeIndex in h.itemUrls.indices) {
+            playFromList(
+                urls = h.itemUrls,
+                index = h.episodeIndex,
+                title = h.seriesTitle.ifEmpty { h.title },
+                cover = h.cover,
+                itemTitles = h.itemTitles,
+            )
+        } else {
+            play(h.playUrl, h.title)
+        }
     }
 
     internal fun formatTime(ms: Long): String = host.run {

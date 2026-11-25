@@ -367,6 +367,10 @@ class PlaybackSession(private val host: PlayerActivity) {
                         durationMs = p.duration.coerceAtLeast(0L),
                         updatedAt = System.currentTimeMillis(),
                         cover = coverUrl,
+                        seriesTitle = seriesTitle,
+                        itemUrls = urls,
+                        itemTitles = itemTitles,
+                        episodeIndex = currentIndex,
                     ),
                 )
             }
