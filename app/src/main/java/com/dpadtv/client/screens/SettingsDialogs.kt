@@ -3,9 +3,11 @@ package com.dpadtv.client.screens
 import android.app.AlertDialog
 import android.graphics.Color
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.OptIn
@@ -39,73 +41,154 @@ import com.dpadtv.client.util.PlaybackCache
 import com.dpadtv.client.util.QrAddServer
 
 class SettingsDialogs(private val host: MainActivity) {
-    /** 首页顶部按钮排序：上移 / 下移 / 恢复默认，改完立刻写回并重绘首页 */
+    /** 首页顶部按钮排序：移动靠方向键连续挪，OK 才写回；隐藏 / 恢复默认即时写回 */
     internal fun showHomeBarSettings() = host.run {
         currentScreen = "homebar"
         val order = HomeBar.merge(prefs.homeBarOrder())
         val hidden = prefs.homeBarHidden().toMutableSet()
+        var moving: Int? = null
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(48), dp(22), dp(48), dp(18))
         }
         col.addView(topBar(host.getString(R.string.homebar_settings), back = { showSetup() }))
-        col.addView(hintText(host.getString(R.string.homebar_hint)))
+        val hintView = hintText(host.getString(R.string.homebar_hint))
+        col.addView(hintView)
 
         val listView = newList()
-        fun refresh() {
+
+        fun persist() {
             prefs.saveHomeBarOrder(order)
             prefs.saveHomeBarHidden(hidden)
+        }
+
+        // onItem 里要回调 render，render 里又要用 onItem，用 lateinit 解开这个环
+        lateinit var onItem: (Int) -> Unit
+
+        /** 重绘列表；focusRow 不为空时把焦点和选中行一起带到那一行 */
+        fun render(focusRow: Int? = null) {
             bindList(listView, order.mapIndexed { i, id ->
-                val mark = if (hidden.contains(id)) host.getString(R.string.hidden_mark) else ""
-                "${i + 1}.  ${HomeBar.label(id, this)}$mark"
-            }, onItem = { idx ->
+                val label = HomeBar.label(id, this)
+                val shown = if (moving == i) host.getString(R.string.name_moving, label) else label
+                val hiddenMark = if (hidden.contains(id)) host.getString(R.string.hidden_mark) else ""
+                host.getString(R.string.homebar_row, i + 1, shown, hiddenMark)
+            }, onItem = { onItem(it) })
+
+            // bindList 自带 OK 兜底，但 setOnKeyListener 只能装一个：这里整体接管，
+            // 非移动模式保持原来的 OK 行为，移动模式则把 OK 改成「落位」。
+            listView.setOnKeyListener { v, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val cur = moving
+                if (cur == null) {
+                    val isOk = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                            keyCode == KeyEvent.KEYCODE_ENTER ||
+                            keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                    if (!isOk) return@setOnKeyListener false
+                    val pos = (v as ListView).selectedItemPosition
+                    if (pos < 0) false else {
+                        onItem(pos)
+                        true
+                    }
+                } else {
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_DPAD_UP -> {
+                            if (cur > 0) {
+                                val tmp = order[cur]; order[cur] = order[cur - 1]; order[cur - 1] = tmp
+                                moving = cur - 1
+                                render(cur - 1)
+                            } else {
+                                toast(host.getString(R.string.already_first))
+                            }
+                            true
+                        }
+
+                        KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            if (cur < order.size - 1) {
+                                val tmp = order[cur]; order[cur] = order[cur + 1]; order[cur + 1] = tmp
+                                moving = cur + 1
+                                render(cur + 1)
+                            } else {
+                                toast(host.getString(R.string.already_last))
+                            }
+                            true
+                        }
+
+                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                        KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                            moving = null
+                            persist()
+                            hintView.text = host.getString(R.string.homebar_hint)
+                            render(cur)
+                            true
+                        }
+
+                        else -> false
+                    }
+                }
+            }
+
+            if (focusRow != null) {
+                listView.post {
+                    listView.requestFocus()
+                    if (focusRow in 0 until listView.count) listView.setSelection(focusRow)
+                }
+            }
+        }
+
+        onItem = { idx ->
+            // 移动中触屏点到别的行也只让正在移动的那行落位
+            val cur = moving
+            if (cur != null) {
+                moving = null
+                persist()
+                hintView.text = host.getString(R.string.homebar_hint)
+                render(cur)
+            } else {
                 val id = order[idx]
                 val isHidden = hidden.contains(id)
                 AlertDialog.Builder(this)
                     .setTitle(HomeBar.label(id, this) + if (isHidden) host.getString(R.string.hidden_suffix) else "")
                     .setItems(
                         arrayOf(
-                            host.getString(R.string.move_up),
-                            host.getString(R.string.move_down),
+                            host.getString(R.string.move),
                             if (isHidden) host.getString(R.string.show) else host.getString(R.string.hide),
                             host.getString(R.string.reset_order)
                         ),
                     ) { _, which ->
                         when (which) {
-                            0 -> if (idx > 0) {
-                                val tmp = order[idx]; order[idx] = order[idx - 1]; order[idx - 1] = tmp
-                            } else {
-                                toast(host.getString(R.string.already_first))
+                            0 -> {
+                                moving = idx
+                                hintView.text = host.getString(R.string.move_hint)
+                                render(idx)
                             }
 
-                            1 -> if (idx < order.size - 1) {
-                                val tmp = order[idx]; order[idx] = order[idx + 1]; order[idx + 1] = tmp
-                            } else {
-                                toast(host.getString(R.string.already_last))
-                            }
-
-                            2 -> if (isHidden) {
-                                hidden.remove(id)
-                            } else if (order.size - hidden.size <= 1) {
-                                toast(host.getString(R.string.keep_one_button))
-                            } else {
-                                hidden.add(id)
+                            1 -> {
+                                if (isHidden) {
+                                    hidden.remove(id)
+                                } else if (order.size - hidden.size <= 1) {
+                                    toast(host.getString(R.string.keep_one_button))
+                                } else {
+                                    hidden.add(id)
+                                }
+                                persist()
+                                render(idx)
                             }
 
                             else -> {
                                 order.clear()
                                 order.addAll(HomeBar.DEFAULT)
                                 hidden.clear()
+                                persist()
+                                render(0)
                             }
                         }
-                        refresh()
                     }
                     .setNegativeButton(host.getString(R.string.cancel), null)
                     .show()
-            })
+            }
         }
-        refresh()
+        render()
         col.addView(
             listView, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f

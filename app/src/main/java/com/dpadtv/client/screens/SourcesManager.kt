@@ -2,6 +2,7 @@ package com.dpadtv.client.screens
 
 import android.app.AlertDialog
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -52,6 +53,13 @@ class SourcesManager(private val host: MainActivity) {
     /** 重建片源页后要落回去的行号。null = 按默认逻辑聚焦第一个控件（返回键） */
     private var pendingSourceFocus: Int? = null
 
+    /**
+     * 连续移动模式：movingSources 是一份未写回 prefs 的顺序快照，movingSource 是正在挪的行号。
+     * 方向键只改这份快照里的位置，OK 才 saveSources；按返回离开时不保存，下次进入会清空。
+     */
+    private var movingSources: MutableList<SourceConfig>? = null
+    private var movingSource: Int? = null
+
     /** 正在测试中的源（列表右侧显示「测试中…」） */
     private val testingUrls = mutableSetOf<String>()
 
@@ -85,8 +93,15 @@ class SourcesManager(private val host: MainActivity) {
             }
     }.getOrNull()
 
-    /** 片源管理：列表为主，导入走独立页面；每条可编辑/停用/上移下移/测试/删除 */
+    /** 片源管理：列表为主，导入走独立页面；每条可编辑/停用/移动/测试/删除 */
     internal fun showSources(): Unit = host.run {
+        // 每次真正进入片源页都丢掉未提交的移动：返回或从别处进来，都不该带着半截顺序
+        movingSources = null
+        movingSource = null
+        renderSources()
+    }
+
+    private fun renderSources(): Unit = host.run {
         // 记录来源：从设置页进来的，返回时回设置；从首页进来的回首页。
         // 导入流程内部会多次回到这里（输入页 → 片源管理），这些情况要沿用原来的来源，
         // 否则「从设置进片源 → 导入 → 返回」会莫名其妙跳回首页。
@@ -96,7 +111,8 @@ class SourcesManager(private val host: MainActivity) {
             else -> "home"
         }
         currentScreen = "sources"
-        val sources = prefs.sources()
+        // 移动期间列表读内存快照（还没写回），否则每次重绘都会把挪过的顺序冲掉
+        val sources = movingSources ?: prefs.sources()
         // 重建前先清掉旧引用，避免「全部测试」把状态刷到已经不在屏幕上的 adapter 上
         sourcesList = null
         sourcesAdapter = null
@@ -120,7 +136,9 @@ class SourcesManager(private val host: MainActivity) {
         bar.addView(button(host.getString(R.string.test_all)) { runAllSourceTests() })
         bar.addView(button(host.getString(R.string.more)) { sourceBulkActions() })
         col.addView(hScroll(bar))
-        col.addView(hintText(host.getString(R.string.sources_hint)))
+        col.addView(
+            hintText(host.getString(if (movingSource != null) R.string.move_hint else R.string.sources_hint))
+        )
 
         if (sources.isEmpty()) {
             col.addView(emptySourcesCard())
@@ -150,8 +168,12 @@ class SourcesManager(private val host: MainActivity) {
                     return wrap
                 }
             }
-            listView.setOnItemClickListener { _, _, position, _ -> sourceActions(position) }
+            listView.setOnItemClickListener { _, _, position, _ ->
+                // 移动中触屏点击也当作落位，别弹出操作菜单打断连续移动
+                if (movingSource != null) commitSourceMove() else sourceActions(position)
+            }
             listView.setOnItemLongClickListener { _, _, position, _ ->
+                if (movingSource != null) return@setOnItemLongClickListener true
                 val list = prefs.sources()
                 if (position in list.indices) {
                     list[position] = list[position].copy(enabled = !list[position].enabled)
@@ -166,6 +188,47 @@ class SourcesManager(private val host: MainActivity) {
                     showSources()
                 }
                 true
+            }
+            // 移动模式：方向键改的是这一行在快照里的位置，OK 才写回。
+            // 非移动模式不拦按键，交给 ListView 自己处理 OK / 上下滚动。
+            listView.setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val cur = movingSource
+                val pending = movingSources
+                if (cur == null || pending == null) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (cur > 0) {
+                            val tmp = pending[cur]; pending[cur] = pending[cur - 1]; pending[cur - 1] = tmp
+                            movingSource = cur - 1
+                            pendingSourceFocus = cur - 1
+                            renderSources()
+                        } else {
+                            toast(host.getString(R.string.already_first))
+                        }
+                        true
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (cur < pending.size - 1) {
+                            val tmp = pending[cur]; pending[cur] = pending[cur + 1]; pending[cur + 1] = tmp
+                            movingSource = cur + 1
+                            pendingSourceFocus = cur + 1
+                            renderSources()
+                        } else {
+                            toast(host.getString(R.string.already_last))
+                        }
+                        true
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        commitSourceMove()
+                        true
+                    }
+
+                    else -> false
+                }
             }
             col.addView(
                 listView, LinearLayout.LayoutParams(
@@ -199,6 +262,17 @@ class SourcesManager(private val host: MainActivity) {
         }
     }
 
+    /** 把移动中的顺序写回 prefs 并退出移动模式，焦点留在最终位置 */
+    private fun commitSourceMove() = host.run {
+        val pending = movingSources ?: return@run
+        val cur = movingSource ?: return@run
+        prefs.saveSources(pending)
+        movingSource = null
+        movingSources = null
+        pendingSourceFocus = cur
+        renderSources()
+    }
+
     /**
      * 片源列表的一行：序号 + 名称/地址 + 右侧状态。
      *
@@ -209,11 +283,15 @@ class SourcesManager(private val host: MainActivity) {
      * 测试却返回 0），挂在状态后面只会让人误判。原文案还一度把它当毫秒显示成「可用 · 320ms」。
      */
     private fun sourceRow(s: SourceConfig, index: Int): LinearLayout = host.run {
+        val isMoving = movingSource == index
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = Ui.bg(host, Ui.SURFACE, Ui.R_CARD, 0, 1, Ui.STROKE)
+            background = Ui.bg(
+                host, Ui.SURFACE, Ui.R_CARD, 0,
+                if (isMoving) 2 else 1, if (isMoving) ACCENT else Ui.STROKE,
+            )
         }
         row.addView(TextView(this).apply {
             text = host.getString(R.string.index_number, index + 1)
@@ -222,9 +300,10 @@ class SourcesManager(private val host: MainActivity) {
             setPadding(0, 0, dp(14), 0)
         })
 
+        val name = s.name.ifEmpty { labelOf(s.url) }
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         texts.addView(TextView(this).apply {
-            text = s.name.ifEmpty { labelOf(s.url) }
+            text = if (isMoving) host.getString(R.string.name_moving, name) else name
             textSize = 16f
             setTextColor(if (s.enabled) TEXT_COLOR else Ui.TEXT_FAINT)
             isSingleLine = true
@@ -439,8 +518,7 @@ class SourcesManager(private val host: MainActivity) {
             if (s.enabled) host.getString(R.string.disable_skip) else host.getString(R.string.enable),
             host.getString(R.string.edit_name),
             host.getString(R.string.edit_url),
-            host.getString(R.string.move_up),
-            host.getString(R.string.move_down),
+            host.getString(R.string.move),
             host.getString(R.string.test_connection),
             host.getString(R.string.delete),
         )
@@ -459,10 +537,16 @@ class SourcesManager(private val host: MainActivity) {
 
                     1 -> editSourceField(index, name = true)
                     2 -> editSourceField(index, name = false)
-                    3 -> swapSources(index, index - 1)
-                    4 -> swapSources(index, index + 1)
-                    5 -> testSource(cur[index])
-                    6 -> {
+                    3 -> {
+                        // 进连续移动模式：顺序先放在内存快照里，方向键挪，OK 才落盘
+                        movingSources = cur.toMutableList()
+                        movingSource = index
+                        pendingSourceFocus = index
+                        renderSources()
+                    }
+
+                    4 -> testSource(cur[index])
+                    5 -> {
                         prefs.saveSources(cur.filterIndexed { i, _ -> i != index })
                         toast(host.getString(R.string.deleted))
                         // 删除后焦点落到原位置（删的是最后一个就落到新的最后一行）
@@ -472,21 +556,6 @@ class SourcesManager(private val host: MainActivity) {
                 }
             }
             .show()
-    }
-
-    private fun swapSources(a: Int, b: Int): Unit = host.run {
-        val list = prefs.sources()
-        if (a !in list.indices || b !in list.indices) {
-            toast(host.getString(R.string.at_edge))
-            return@run
-        }
-        val tmp = list[a]
-        list[a] = list[b]
-        list[b] = tmp
-        prefs.saveSources(list)
-        // 焦点跟着这一条走，才能连按上移/下移把源推到目标位置
-        pendingSourceFocus = b
-        showSources()
     }
 
     private fun editSourceField(index: Int, name: Boolean): Unit = host.run {

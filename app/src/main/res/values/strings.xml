@@ -34,8 +34,7 @@
     <string name="delete">删除</string>
     <string name="name">名称</string>
     <string name="save">保存</string>
-    <string name="move_up">上移</string>
-    <string name="move_down">下移</string>
+    <string name="move">移动</string>
     <string name="deleted">已删除</string>
     <string name="episodes">选集</string>
     <string name="auto">自动</string>
@@ -231,8 +230,11 @@
     <string name="failed_note">（%1$d 个源无响应）</string>
     <string name="no_results_found">没有找到结果%1$s，换个片名或别的源试试</string>
     <string name="results_found">找到 %1$d 个结果%2$s</string>
-    <string name="homebar_hint">选中一条按 OK：上移 / 下移 / 隐藏 / 恢复默认</string>
+    <string name="homebar_hint">选中一条按 OK：移动 / 隐藏 / 恢复默认</string>
+    <string name="move_hint">方向键上 / 下连续移动，OK 确认位置，返回放弃</string>
+    <string name="name_moving">%1$s   （移动中）</string>
     <string name="hidden_mark">"   （已隐藏）"</string>
+    <string name="homebar_row">%1$d.  %2$s%3$s</string>
     <string name="hidden_suffix">（已隐藏）</string>
     <string name="hide">隐藏</string>
     <string name="reset_order">恢复默认顺序</string>
