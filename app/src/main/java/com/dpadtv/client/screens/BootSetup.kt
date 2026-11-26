@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.AppStatus
 import com.dpadtv.client.data.LiveSource
 import com.dpadtv.client.data.SourceConfig
@@ -44,7 +45,7 @@ class BootSetup(private val host: MainActivity) {
         }
         col.addView(brandRow())
         col.addView(TextView(this).apply {
-            text = "正在连接服务器…"
+            text = host.getString(R.string.connecting_server)
             textSize = 18f
             setTextColor(Ui.TEXT_DIM)
             setPadding(0, dp(18), 0, dp(4))
@@ -60,12 +61,12 @@ class BootSetup(private val host: MainActivity) {
             LinearLayout.LayoutParams(dp(36), dp(36)).apply { topMargin = dp(20) },
         )
         col.addView(
-            button("重新连接") { autoConnect() },
+            button(host.getString(R.string.reconnect)) { autoConnect() },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(44),
             ).apply { topMargin = dp(20) },
         )
-        col.addView(button("手动设置服务器") { showSetup() })
+        col.addView(button(host.getString(R.string.manual_server_setup)) { showSetup() })
         // 垂直水平居中，别让开机画面孤零零挂在左上角
         setScreen(FrameLayout(this).apply {
             addView(
@@ -80,7 +81,7 @@ class BootSetup(private val host: MainActivity) {
     }
 
     internal fun autoConnect(): Unit = host.run {
-        runApi("正在连接服务器…", {
+        runApi(host.getString(R.string.connecting_server), {
             val first = api.status()
             val st = if (first.passwordRequired && !first.verified) {
                 api.login(prefs.password)
@@ -111,7 +112,7 @@ class BootSetup(private val host: MainActivity) {
         val serverSources = st.defaultSources + extraSources
         if (prefs.sources().isEmpty() && serverSources.isNotEmpty()) {
             prefs.saveSources(serverSources)
-            toast("已从服务器同步 ${serverSources.size} 个片源")
+            toast(host.getString(R.string.synced_sources, serverSources.size))
         }
         if (prefs.liveUrls().isEmpty() && st.defaultLiveSources.isNotEmpty()) {
             prefs.saveLiveUrls(st.defaultLiveSources)
@@ -129,7 +130,7 @@ class BootSetup(private val host: MainActivity) {
         val sources = api.parseSourceList(text)
         val lives = api.parseLiveSources(text)
         if (sources.isEmpty() && lives.isEmpty()) {
-            toast("没解析出片源。支持：网页版导出的 LibreTV-Settings_*.json、SourceList JSON、TVBOX 配置")
+            toast(host.getString(R.string.parse_sources_failed))
             return
         }
         val added = prefs.addSources(sources)
@@ -150,8 +151,8 @@ class BootSetup(private val host: MainActivity) {
             prefs.saveLiveSources(current)
             if (prefs.activeLiveUrl.isEmpty()) prefs.activeLiveUrl = current.first().url
         }
-        val liveNote = if (liveAdded > 0) "，直播源新增 $liveAdded" else ""
-        toast("片源 ${sources.size} 个（新增 $added）$liveNote")
+        val liveNote = if (liveAdded > 0) host.getString(R.string.live_added_note, liveAdded) else ""
+        toast(host.getString(R.string.import_sources_result, sources.size, added, liveNote))
         showSources()
     }
 
@@ -161,7 +162,7 @@ class BootSetup(private val host: MainActivity) {
             openDocument()
         } catch (_: Exception) {
             // 电视/投影仪常把 DocumentsUI 精简掉 —— 退回内置文件浏览器
-            toast("系统没有文件选择器，改用内置浏览器")
+            toast(host.getString(R.string.no_file_picker))
             showFileBrowser()
         }
     }
@@ -226,7 +227,7 @@ class BootSetup(private val host: MainActivity) {
         browsePath = dir.absolutePath
 
         val entries = ArrayList<Pair<String, java.io.File>>()
-        dir.parentFile?.let { entries.add("⬆  上级目录" to it) }
+        dir.parentFile?.let { entries.add(host.getString(R.string.parent_dir) to it) }
         val children = dir.listFiles()?.sortedWith(
             compareBy({ !it.isDirectory }, { it.name.lowercase() }),
         ).orEmpty()
@@ -239,7 +240,7 @@ class BootSetup(private val host: MainActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(40), dp(20), dp(40), dp(16))
         }
-        col.addView(topBar("选择文件", back = { showSources() }))
+        col.addView(topBar(host.getString(R.string.select_file), back = { showSources() }))
         col.addView(TextView(this).apply {
             text = browsePath
             textSize = 13f
@@ -248,14 +249,14 @@ class BootSetup(private val host: MainActivity) {
         })
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button("/sdcard") { showFileBrowser("/sdcard") })
-        bar.addView(button("/storage") { showFileBrowser("/storage") })
-        bar.addView(button("自动查找") {
+        bar.addView(button(host.getString(R.string.path_sdcard)) { showFileBrowser("/sdcard") })
+        bar.addView(button(host.getString(R.string.path_storage)) { showFileBrowser("/storage") })
+        bar.addView(button(host.getString(R.string.auto_find)) {
             val found = findReadableStorageRoot()
             if (found != null) {
                 showFileBrowser(found)
             } else {
-                toast("系统限制访问存储，请改用「粘贴文本」或「从网址下载」")
+                toast(host.getString(R.string.storage_restricted))
             }
         })
         col.addView(hScroll(bar))
@@ -284,7 +285,7 @@ class BootSetup(private val host: MainActivity) {
         }
 
         if (entries.isEmpty()) {
-            col.addView(hintText("这个目录为空或无权访问。试试 /storage 或 /sdcard。"))
+            col.addView(hintText(host.getString(R.string.empty_dir)))
         } else {
             val listView = newList()
             bindList(listView, entries.map { it.first }, onItem = { idx ->
@@ -292,9 +293,9 @@ class BootSetup(private val host: MainActivity) {
                 if (f.isDirectory) {
                     showFileBrowser(f.absolutePath)
                 } else if (!isImportableFile(f.name)) {
-                    toast("只支持 .json / .txt / .m3u 文件")
+                    toast(host.getString(R.string.unsupported_file))
                 } else {
-                    runApi("读取文件…", { f.readText() }, { text -> importText(text) })
+                    runApi(host.getString(R.string.reading_file), { f.readText() }, { text -> importText(text) })
                 }
             })
             col.addView(
@@ -331,7 +332,7 @@ class BootSetup(private val host: MainActivity) {
         }
         col.addView(brandRow())
         col.addView(TextView(this).apply {
-            text = "设置"
+            text = host.getString(R.string.settings)
             textSize = 24f
             setTextColor(TEXT_COLOR)
             setPadding(0, dp(2), 0, 0)
@@ -345,48 +346,48 @@ class BootSetup(private val host: MainActivity) {
 
         // 设置项按「内容 / 播放 / 界面 / 服务器」分组：
         // 原来 7 个按钮平铺，谁高频谁低频完全看不出来，也没有任何当前值。
-        col.addView(sectionLabel("内容"))
+        col.addView(sectionLabel(host.getString(R.string.content_section)))
         val content = card()
         content.addView(
             settingRow(
-                "片源管理",
-                "$enabledCount/${sources.size} 个启用",
+                host.getString(R.string.source_management),
+                host.getString(R.string.sources_enabled_count, enabledCount, sources.size),
             ) { showSources() })
         content.addView(divider())
-        content.addView(settingRow("直播源", "${prefs.liveUrls().size} 个") {
+        content.addView(settingRow(host.getString(R.string.live_source), host.getString(R.string.live_count, prefs.liveUrls().size)) {
             liveChannels = emptyList()
             showLive()
         })
         col.addView(content)
 
-        col.addView(sectionLabel("播放"))
+        col.addView(sectionLabel(host.getString(R.string.playback_section)))
         col.addView(card().apply {
-            addView(settingRow("播放设置", playSettingsSummary()) { showPlaySettings() })
+            addView(settingRow(host.getString(R.string.playback_settings), playSettingsSummary()) { showPlaySettings() })
         })
 
-        col.addView(sectionLabel("界面"))
+        col.addView(sectionLabel(host.getString(R.string.interface_section)))
         val interfaceCard = card()
-        interfaceCard.addView(settingRow("首页按钮排序") { showHomeBarSettings() })
+        interfaceCard.addView(settingRow(host.getString(R.string.homebar_settings)) { showHomeBarSettings() })
         interfaceCard.addView(divider())
         interfaceCard.addView(
             settingRow(
-                "首页更新提示",
-                if (prefs.updateBannerEnabled) "开" else "关",
+                host.getString(R.string.update_banner_setting),
+                if (prefs.updateBannerEnabled) host.getString(R.string.on) else host.getString(R.string.off),
             ) {
                 prefs.updateBannerEnabled = !prefs.updateBannerEnabled
                 showSetup()
             })
         col.addView(interfaceCard)
 
-        col.addView(sectionLabel("服务器"))
+        col.addView(sectionLabel(host.getString(R.string.server_section)))
         val server = card()
-        server.addView(settingRow("服务器地址", prefs.serverUrl) { showServerSettings() })
+        server.addView(settingRow(host.getString(R.string.server_address), prefs.serverUrl) { showServerSettings() })
         server.addView(divider())
-        server.addView(settingRow("清理缓存", cacheSummary()) { showClearCache() })
+        server.addView(settingRow(host.getString(R.string.clear_cache), cacheSummary()) { showClearCache() })
         col.addView(server)
 
         col.addView(
-            button("返回首页", primary = true) { showRecommend() },
+            button(host.getString(R.string.back_home), primary = true) { showRecommend() },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(44),
             ).apply { topMargin = dp(20) },
@@ -423,14 +424,14 @@ class BootSetup(private val host: MainActivity) {
         }
         col.addView(input)
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button("确定", primary = true) { onOk(input.text.toString().trim()) })
+        bar.addView(button(host.getString(R.string.confirm), primary = true) { onOk(input.text.toString().trim()) })
         col.addView(hScroll(bar))
         setScreen(col)
         input.requestFocus()
     }
 
     internal fun importServerConfig(): Unit = host.run {
-        runApi("读取服务器配置…", {
+        runApi(host.getString(R.string.reading_server_config), {
             val st = api.status()
             // 订阅里通常同时带片源和直播源，一起取回来
             val pairs = st.defaultSubscriptions.map { u ->
@@ -465,12 +466,12 @@ class BootSetup(private val host: MainActivity) {
             }
 
             if (all.isEmpty() && lives.isEmpty()) {
-                toast("服务器没配 DEFAULT_SOURCES / DEFAULT_SUBSCRIPTIONS / DEFAULT_LIVE_SOURCES")
+                toast(host.getString(R.string.server_no_sources))
                 return@runApi
             }
             val parts = mutableListOf<String>()
-            if (all.isNotEmpty()) parts.add("片源 ${all.size} 个（新增 $added）")
-            if (lives.isNotEmpty()) parts.add("直播源 ${lives.size} 个（新增 $liveAdded）")
+            if (all.isNotEmpty()) parts.add(host.getString(R.string.sources_import_result, all.size, added))
+            if (lives.isNotEmpty()) parts.add(host.getString(R.string.live_import_result, lives.size, liveAdded))
             toast(parts.joinToString("，"))
             liveChannels = emptyList()
             liveChannelSource = ""

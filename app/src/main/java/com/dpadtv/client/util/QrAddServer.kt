@@ -2,6 +2,7 @@ package com.dpadtv.client.util
 
 import android.content.Context
 import android.net.ConnectivityManager
+import com.dpadtv.client.R
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStream
@@ -122,7 +123,7 @@ class QrAddServer(
             when {
                 path.startsWith("/save") -> {
                     if (contentLength <= 0 || contentLength > 2 * 1024 * 1024) {
-                        respond(out, "内容为空或过大（上限 2 MB）")
+                        respond(out, context.getString(R.string.qr_empty_or_large))
                         return
                     }
                     val body = readBody(reader, contentLength)
@@ -136,9 +137,9 @@ class QrAddServer(
                     respond(
                         out,
                         if (count >= 0) {
-                            "已导入 $count 个片源，可以关掉本页了"
+                            context.getString(R.string.qr_imported, count)
                         } else {
-                            "解析失败：请确认内容是一份 sources.json 或 M3U"
+                            context.getString(R.string.qr_parse_failed)
                         },
                     )
                 }
@@ -161,12 +162,22 @@ class QrAddServer(
 
     private fun respond(out: OutputStream, message: String) {
         respondHtml(
-            out,
-            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
-                    "<body style='font:17px/1.7 system-ui;padding:28px;background:#0b101a;color:#e5e7eb'>" +
-                    "<h2 style='margin:0 0 12px'>$message</h2>" +
-                    "<p><a style='color:#38bdf8;text-decoration:none' href='/'>← 返回再传一个</a></p></body>",
+            out, fillHtml(
+                "qr_result.html",
+                "message" to message,
+                "back_link" to context.getString(R.string.qr_back_link),
+            )
         )
+    }
+
+    /** HTML 模板放在 assets 里，全部文案来自 strings.xml，只把标记留在模板中 */
+    private fun assetText(name: String): String =
+        context.assets.open(name).bufferedReader().use { it.readText() }
+
+    private fun fillHtml(asset: String, vararg values: Pair<String, String>): String {
+        var html = assetText(asset)
+        values.forEach { (key, value) -> html = html.replace("{{$key}}", value) }
+        return html
     }
 
     private fun respondHtml(out: OutputStream, html: String) {
@@ -178,52 +189,19 @@ class QrAddServer(
         out.flush()
     }
 
-    private fun page(): String = """
-<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
-<title>DpadTV 添加片源</title>
-<body style="font:16px/1.6 system-ui;padding:20px;background:#0b101a;color:#e5e7eb;max-width:760px;margin:0 auto">
-<h2 style="margin:0 0 4px">DpadTV 添加片源</h2>
-<p style="color:#94a3b8;margin:0 0 18px">
-  两种方式：<b>选文件</b>（手机上直接挑 sources.json），或者 <b>粘贴文本</b>，然后提交。
-</p>
-
-<label style="display:block;padding:16px;border:1px dashed #38bdf8;border-radius:12px;
-  text-align:center;color:#38bdf8;cursor:pointer;margin-bottom:14px">
-  📄 选择文件（.json / .txt / .m3u）
-  <input type="file" id="file" accept=".json,.txt,.m3u,.m3u8,application/json,text/plain"
-         style="display:none">
-</label>
-<div id="hint" style="color:#64748b;font-size:14px;margin:0 0 14px;text-align:center"></div>
-
-<form method="post" action="/save">
-  <textarea name="text" id="text" rows="12" style="width:100%;box-sizing:border-box;padding:12px;
-    border-radius:10px;border:1px solid #334155;background:#111827;color:#e5e7eb;
-    font:14px/1.5 ui-monospace,monospace"
-    placeholder='{"name":"...","sources":[{"name":"...","url":"..."}]}'></textarea>
-  <button type="submit" style="margin-top:14px;width:100%;padding:15px;border:0;border-radius:10px;
-    background:#38bdf8;color:#04121b;font-size:17px;font-weight:600">提交并导入</button>
-</form>
-
-<p style="color:#64748b;font-size:13px;margin-top:18px">
-  只有同一局域网内的设备能访问本页。打不开的话，先确认手机和电视连在同一个路由器上。
-</p>
-
-<script>
-document.getElementById('file').addEventListener('change', function (e) {
-  var f = e.target.files[0];
-  if (!f) return;
-  var r = new FileReader();
-  r.onload = function () {
-    document.getElementById('text').value = r.result;
-    document.getElementById('hint').textContent =
-      '已读取 ' + f.name + '（' + Math.round(f.size / 1024) + ' KB），点下面的按钮导入';
-  };
-  r.onerror = function () {
-    document.getElementById('hint').textContent = '读取失败，请改用粘贴文本';
-  };
-  r.readAsText(f);
-});
-</script>
-</body>
-    """.trimIndent()
+    private fun page(): String = fillHtml(
+        "qr_add.html",
+        "page_title" to context.getString(R.string.qr_page_title),
+        "intro_prefix" to context.getString(R.string.qr_intro_prefix),
+        "intro_pick_file" to context.getString(R.string.qr_intro_pick_file),
+        "intro_middle" to context.getString(R.string.qr_intro_middle),
+        "intro_paste_text" to context.getString(R.string.qr_intro_paste_text),
+        "intro_suffix" to context.getString(R.string.qr_intro_suffix),
+        "choose_file" to context.getString(R.string.qr_choose_file),
+        "submit" to context.getString(R.string.qr_submit),
+        "footer" to context.getString(R.string.qr_footer),
+        "file_read_prefix" to context.getString(R.string.qr_file_read_prefix),
+        "file_read_suffix" to context.getString(R.string.qr_file_read_suffix),
+        "read_failed" to context.getString(R.string.qr_read_failed),
+    )
 }

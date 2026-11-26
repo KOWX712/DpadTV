@@ -2,6 +2,7 @@ package com.dpadtv.client.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.dpadtv.client.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -429,16 +430,16 @@ object HomeBar {
         return out
     }
 
-    fun label(id: String): String = when (id) {
-        "movie" -> "电影"
-        "tv" -> "剧集"
-        "anime" -> "动漫"
-        "show" -> "综艺"
-        "search" -> "搜索"
-        "live" -> "直播"
-        "history" -> "继续"
-        "sources" -> "片源"
-        "setup" -> "设置"
+    fun label(id: String, context: Context): String = when (id) {
+        "movie" -> context.getString(R.string.movie)
+        "tv" -> context.getString(R.string.tv)
+        "anime" -> context.getString(R.string.anime)
+        "show" -> context.getString(R.string.show)
+        "search" -> context.getString(R.string.search)
+        "live" -> context.getString(R.string.live)
+        "history" -> context.getString(R.string.resume)
+        "sources" -> context.getString(R.string.source)
+        "setup" -> context.getString(R.string.settings)
         else -> id
     }
 }

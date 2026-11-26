@@ -9,6 +9,7 @@ import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.dpadtv.client.PlayerActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.ui.Ui
 
 /**
@@ -75,7 +76,7 @@ class EpisodePicker(private val host: PlayerActivity) {
                                 ViewGroup.LayoutParams.MATCH_PARENT, dp(40),
                             )
                         }
-                    tv.text = "${position + 1}"
+                    tv.text = host.getString(R.string.episode_number, position + 1)
                     // 正在播放的这一集常亮，方便一眼看到自己在哪
                     tv.setTextColor(
                         if (position == session.currentIndex) Ui.ACCENT else Ui.TEXT_DIM,
@@ -122,7 +123,7 @@ class EpisodePicker(private val host: PlayerActivity) {
     internal fun showEpisodePicker() {
         if (session.urls.size <= 1) return
         chrome.setActionBarVisible(false)
-        pickerTitle.text = "${session.seriesTitle.ifEmpty { "选集" }}  ·  共 ${session.urls.size} 集  ·  返回键关闭"
+        pickerTitle.text = host.getString(R.string.picker_title, session.seriesTitle.ifEmpty { host.getString(R.string.episodes) }, session.urls.size)
         // 高度跟着集数走：3 集就是一行，200 集就滚动，别让空面板占满屏幕
         val rows = ((session.urls.size + 7) / 8).coerceIn(1, 5)
         pickerGrid.layoutParams = LinearLayout.LayoutParams(

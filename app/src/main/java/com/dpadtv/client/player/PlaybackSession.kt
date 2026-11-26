@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import com.dpadtv.client.PlayerActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.HistoryEntry
 import com.dpadtv.client.ui.Ui
 import com.dpadtv.client.util.MeteredDataSource
@@ -154,7 +155,7 @@ class PlaybackSession(private val host: PlayerActivity) {
                         // 切集时把片名闪一下：不然自动连播时用户不知道放到第几集了
                         chrome.flashTitle()
                         if (urls.size > 1 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                            toast("自动播放：第 ${currentIndex + 1} 集")
+                            toast(host.getString(R.string.auto_play_episode, currentIndex + 1))
                         }
                     }
 
@@ -200,7 +201,7 @@ class PlaybackSession(private val host: PlayerActivity) {
                             }
                             liveRetry++
                             // 前两次几乎无感（用户顶多看到一下缓冲圈），从第三次起才提示
-                            if (liveRetry >= 3) toast("直播不稳，正在重连（$liveRetry/8）…")
+                            if (liveRetry >= 3) toast(host.getString(R.string.live_reconnecting, liveRetry))
                             val delay = if (liveRetry == 1) 250L else (600L * liveRetry).coerceAtMost(4_000L)
                             handler.postDelayed({
                                 val p = player ?: return@postDelayed
@@ -219,15 +220,15 @@ class PlaybackSession(private val host: PlayerActivity) {
                     private fun showPlaybackError(error: PlaybackException) {
                         val msg = when {
                             error.errorCodeName.contains("DECODER", true) ->
-                                "解码失败：这个片源可能是 H.265 / 不支持的编码"
+                                host.getString(R.string.decode_failed)
                             // 直播重试 8 次都连不上，基本就是台挂了/被地区限制，别甩错误码给用户。
                             // 带上频道名，用户才知道是哪个台的问题，切走了也认得回来
-                            isLive -> "${nameOf(currentIndex)} 连不上 · 按左右键换台"
-                            else -> "播放失败：${error.errorCodeName}"
+                            isLive -> host.getString(R.string.live_channel_unreachable, nameOf(currentIndex))
+                            else -> host.getString(R.string.playback_failed, error.errorCodeName)
                         }
                         hasError = true
                         // 直播已经有左右键切台，不再提「按菜单键换集」
-                        baseText = if (isLive) msg else "$msg  ·  按菜单键换集或换源"
+                        baseText = if (isLive) msg else host.getString(R.string.error_hint_menu, msg)
                         chrome.titleText.text = baseText
                         chrome.titleText.setTextColor(Ui.DANGER)
                         chrome.bufferingBox.visibility = View.GONE
@@ -247,7 +248,7 @@ class PlaybackSession(private val host: PlayerActivity) {
                 exo.setMediaItems(items, currentIndex, if (resume > threshold) resume else 0L)
                 exo.prepare()
                 if (resume > threshold) {
-                    toast("从上次位置继续（${chrome.formatTime(resume)}）")
+                    toast(host.getString(R.string.resume_from, chrome.formatTime(resume)))
                 }
                 exo.playWhenReady = true
             }
@@ -292,8 +293,8 @@ class PlaybackSession(private val host: PlayerActivity) {
         if (!chrome.seekHintInitialized) return
         val secs = kotlin.math.abs(deltaMs) / 1000
         val arrow = if (deltaMs >= 0) "▶▶" else "◀◀"
-        val action = if (deltaMs >= 0) "快进" else "快退"
-        chrome.seekHint.text = "$arrow  $action $secs 秒    " + chrome.formatTime(targetMs)
+        val action = if (deltaMs >= 0) host.getString(R.string.fast_forward) else host.getString(R.string.rewind)
+        chrome.seekHint.text = host.getString(R.string.seek_hint, arrow, action, secs, chrome.formatTime(targetMs))
         chrome.seekHint.visibility = View.VISIBLE
         handler.removeCallbacks(chrome.hideSeekHint)
         handler.postDelayed(chrome.hideSeekHint, 900L)
@@ -318,8 +319,8 @@ class PlaybackSession(private val host: PlayerActivity) {
         if (own != null) {
             return if (urls.size > 1) "$own · ${index + 1}/${urls.size}" else own
         }
-        if (urls.size <= 1) return seriesTitle.ifEmpty { "正在播放" }
-        return "$seriesTitle · 第 ${index + 1}/${urls.size} 集"
+        if (urls.size <= 1) return seriesTitle.ifEmpty { host.getString(R.string.now_playing) }
+        return host.getString(R.string.episode_label, seriesTitle, index + 1, urls.size)
     }
 
     /** 列表里某一项的纯名字（不加序号），切台 toast 用 */
@@ -334,7 +335,7 @@ class PlaybackSession(private val host: PlayerActivity) {
         val p = player ?: return
         val target = currentIndex + delta
         if (target !in urls.indices) {
-            toast(if (delta > 0) "已是最后一个频道" else "已是第一个频道")
+            toast(if (delta > 0) host.getString(R.string.last_channel) else host.getString(R.string.first_channel))
             return
         }
         liveRetry = 0
@@ -346,7 +347,7 @@ class PlaybackSession(private val host: PlayerActivity) {
         p.playWhenReady = true
         p.seekTo(target, 0L)
         chrome.bufferingBox.visibility = View.VISIBLE
-        toast(if (delta > 0) "下一个频道：${nameOf(target)}" else "上一个频道：${nameOf(target)}")
+        toast(if (delta > 0) host.getString(R.string.next_channel, nameOf(target)) else host.getString(R.string.prev_channel, nameOf(target)))
         chrome.showProgress()
     }
 

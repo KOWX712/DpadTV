@@ -14,6 +14,7 @@ import androidx.core.graphics.set
 import androidx.media3.common.util.UnstableApi
 import com.dpadtv.client.BuildConfig
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.Api
 import com.dpadtv.client.data.HomeBar
 import com.dpadtv.client.data.LiveSource
@@ -48,41 +49,46 @@ class SettingsDialogs(private val host: MainActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(48), dp(22), dp(48), dp(18))
         }
-        col.addView(topBar("首页按钮排序", back = { showSetup() }))
-        col.addView(hintText("选中一条按 OK：上移 / 下移 / 隐藏 / 恢复默认"))
+        col.addView(topBar(host.getString(R.string.homebar_settings), back = { showSetup() }))
+        col.addView(hintText(host.getString(R.string.homebar_hint)))
 
         val listView = newList()
         fun refresh() {
             prefs.saveHomeBarOrder(order)
             prefs.saveHomeBarHidden(hidden)
             bindList(listView, order.mapIndexed { i, id ->
-                val mark = if (hidden.contains(id)) "   （已隐藏）" else ""
-                "${i + 1}.  ${HomeBar.label(id)}$mark"
+                val mark = if (hidden.contains(id)) host.getString(R.string.hidden_mark) else ""
+                "${i + 1}.  ${HomeBar.label(id, this)}$mark"
             }, onItem = { idx ->
                 val id = order[idx]
                 val isHidden = hidden.contains(id)
                 AlertDialog.Builder(this)
-                    .setTitle(HomeBar.label(id) + if (isHidden) "（已隐藏）" else "")
+                    .setTitle(HomeBar.label(id, this) + if (isHidden) host.getString(R.string.hidden_suffix) else "")
                     .setItems(
-                        arrayOf("上移", "下移", if (isHidden) "显示" else "隐藏", "恢复默认顺序"),
+                        arrayOf(
+                            host.getString(R.string.move_up),
+                            host.getString(R.string.move_down),
+                            if (isHidden) host.getString(R.string.show) else host.getString(R.string.hide),
+                            host.getString(R.string.reset_order)
+                        ),
                     ) { _, which ->
                         when (which) {
                             0 -> if (idx > 0) {
                                 val tmp = order[idx]; order[idx] = order[idx - 1]; order[idx - 1] = tmp
                             } else {
-                                toast("已经在最前")
+                                toast(host.getString(R.string.already_first))
                             }
 
                             1 -> if (idx < order.size - 1) {
                                 val tmp = order[idx]; order[idx] = order[idx + 1]; order[idx + 1] = tmp
                             } else {
-                                toast("已经在最后")
+                                toast(host.getString(R.string.already_last))
                             }
 
                             2 -> if (isHidden) {
                                 hidden.remove(id)
                             } else if (order.size - hidden.size <= 1) {
-                                toast("至少要保留一个按钮")
+                                toast(host.getString(R.string.keep_one_button))
                             } else {
                                 hidden.add(id)
                             }
@@ -95,7 +101,7 @@ class SettingsDialogs(private val host: MainActivity) {
                         }
                         refresh()
                     }
-                    .setNegativeButton("取消", null)
+                    .setNegativeButton(host.getString(R.string.cancel), null)
                     .show()
             })
         }
@@ -117,20 +123,20 @@ class SettingsDialogs(private val host: MainActivity) {
         val progress = prefs.progressCount()
         val diskMb = PlaybackCache.sizeBytes(this) / 1024.0 / 1024.0
         val diskText = String.format(java.util.Locale.US, "%.1f MB", diskMb)
-        val msg = "图片缓存：$imgs 张\n观看历史：$hist 条\n搜索记录：$search 条\n" +
-                "播放进度：$progress 条\n播放缓存（磁盘）：$diskText\n\n片源配置、直播源和服务器设置不会被清除。"
+        val msg = host.getString(R.string.cache_msg_1, imgs, hist, search) +
+                host.getString(R.string.cache_msg_2, progress, diskText)
         AlertDialog.Builder(this)
-            .setTitle("清理缓存")
+            .setTitle(host.getString(R.string.clear_cache))
             .setMessage(msg)
-            .setPositiveButton("清理") { _, _ ->
+            .setPositiveButton(host.getString(R.string.clear_cache_action)) { _, _ ->
                 val n = imageLoader.clearCache()
                 prefs.clearHistory()
                 prefs.clearSearchHistory()
                 prefs.clearAllProgress()
-                toast("已清理（图片 $n 张、历史 $hist 条、搜索 $search 条、进度 $progress 条）")
+                toast(host.getString(R.string.cache_cleared, n, hist, search, progress))
                 showSetup()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
@@ -142,7 +148,7 @@ class SettingsDialogs(private val host: MainActivity) {
                 dialog.dismiss()
                 onPick(which)
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
@@ -152,27 +158,27 @@ class SettingsDialogs(private val host: MainActivity) {
         currentScreen = "playsettings"
 
         fun decodeLabel(): String = when (prefs.decodeMode) {
-            1 -> "强制软解"
-            2 -> "强制硬解"
-            else -> "自动"
+            1 -> host.getString(R.string.force_soft_decode)
+            2 -> host.getString(R.string.force_hard_decode)
+            else -> host.getString(R.string.auto)
         }
 
         fun cacheLabel(): String = when (prefs.cacheLimitMb) {
-            512 -> "512 MB"
-            1024 -> "1 GB"
-            4096 -> "4 GB"
-            else -> "2 GB"
+            512 -> host.getString(R.string.cache_512mb)
+            1024 -> host.getString(R.string.cache_1gb)
+            4096 -> host.getString(R.string.cache_4gb)
+            else -> host.getString(R.string.cache_2gb)
         }
 
         val col = screen(padH = 48, padV = 22)
-        col.addView(topBar("播放设置", back = { showSetup() }))
-        col.addView(hintText("选中一行按 OK 修改，改完立刻生效"))
+        col.addView(topBar(host.getString(R.string.playback_settings), back = { showSetup() }))
+        col.addView(hintText(host.getString(R.string.play_settings_hint)))
 
         val c = card()
-        c.addView(settingRow("快进 / 快退步长", "${prefs.seekStepSeconds} 秒") {
+        c.addView(settingRow(host.getString(R.string.seek_step), host.getString(R.string.seconds_value, prefs.seekStepSeconds)) {
             chooseOption(
-                "快进 / 快退步长",
-                listOf("10 秒", "15 秒", "30 秒"),
+                host.getString(R.string.seek_step),
+                listOf(host.getString(R.string.sec_10), host.getString(R.string.sec_15), host.getString(R.string.sec_30)),
                 listOf(10, 15, 30).indexOf(prefs.seekStepSeconds).coerceAtLeast(0),
             ) { i ->
                 prefs.seekStepSeconds = listOf(10, 15, 30)[i]
@@ -180,24 +186,36 @@ class SettingsDialogs(private val host: MainActivity) {
             }
         })
         c.addView(divider())
-        c.addView(settingRow("自动连播下一集", if (prefs.autoNext) "开" else "关") {
-            chooseOption("自动连播下一集", listOf("开", "关"), if (prefs.autoNext) 0 else 1) { i ->
+        c.addView(settingRow(host.getString(R.string.auto_next), if (prefs.autoNext) host.getString(R.string.on) else host.getString(R.string.off)) {
+            chooseOption(
+                host.getString(R.string.auto_next),
+                listOf(host.getString(R.string.on), host.getString(R.string.off)),
+                if (prefs.autoNext) 0 else 1
+            ) { i ->
                 prefs.autoNext = (i == 0)
                 showPlaySettings()
             }
         })
         c.addView(divider())
-        c.addView(settingRow("记住播放进度", if (prefs.resumeEnabled) "开" else "关") {
-            chooseOption("记住播放进度", listOf("开", "关"), if (prefs.resumeEnabled) 0 else 1) { i ->
-                prefs.resumeEnabled = (i == 0)
-                showPlaySettings()
-            }
-        })
+        c.addView(
+            settingRow(
+                host.getString(R.string.remember_progress),
+                if (prefs.resumeEnabled) host.getString(R.string.on) else host.getString(R.string.off)
+            ) {
+                chooseOption(
+                    host.getString(R.string.remember_progress),
+                    listOf(host.getString(R.string.on), host.getString(R.string.off)),
+                    if (prefs.resumeEnabled) 0 else 1
+                ) { i ->
+                    prefs.resumeEnabled = (i == 0)
+                    showPlaySettings()
+                }
+            })
         c.addView(divider())
-        c.addView(settingRow("续播起始位置", "超过 ${prefs.resumeThresholdSeconds} 秒") {
+        c.addView(settingRow(host.getString(R.string.resume_position), host.getString(R.string.over_seconds, prefs.resumeThresholdSeconds)) {
             chooseOption(
-                "续播起始位置",
-                listOf("超过 5 秒", "超过 30 秒", "超过 60 秒"),
+                host.getString(R.string.resume_position),
+                listOf(host.getString(R.string.over_5_seconds), host.getString(R.string.over_30_seconds), host.getString(R.string.over_60_seconds)),
                 listOf(5, 30, 60).indexOf(prefs.resumeThresholdSeconds).coerceAtLeast(0),
             ) { i ->
                 prefs.resumeThresholdSeconds = listOf(5, 30, 60)[i]
@@ -205,10 +223,10 @@ class SettingsDialogs(private val host: MainActivity) {
             }
         })
         c.addView(divider())
-        c.addView(settingRow("解码方式", decodeLabel()) {
+        c.addView(settingRow(host.getString(R.string.decode_mode), decodeLabel()) {
             chooseOption(
-                "解码方式（下次播放生效）",
-                listOf("自动", "强制软解", "强制硬解"),
+                host.getString(R.string.decode_mode_hint_settings),
+                listOf(host.getString(R.string.auto), host.getString(R.string.force_soft_decode), host.getString(R.string.force_hard_decode)),
                 prefs.decodeMode.coerceIn(0, 2),
             ) { i ->
                 prefs.decodeMode = i
@@ -216,23 +234,37 @@ class SettingsDialogs(private val host: MainActivity) {
             }
         })
         c.addView(divider())
-        c.addView(settingRow("播放缓存上限", cacheLabel()) {
+        c.addView(settingRow(host.getString(R.string.cache_limit), cacheLabel()) {
             val options = listOf(512, 1024, 2048, 4096)
             chooseOption(
-                "播放缓存上限",
-                listOf("512 MB", "1 GB", "2 GB", "4 GB"),
+                host.getString(R.string.cache_limit),
+                listOf(
+                    host.getString(R.string.cache_512mb),
+                    host.getString(R.string.cache_1gb),
+                    host.getString(R.string.cache_2gb),
+                    host.getString(R.string.cache_4gb)
+                ),
                 options.indexOf(prefs.cacheLimitMb).coerceAtLeast(2),
             ) { i ->
                 prefs.cacheLimitMb = options[i]
                 PlaybackCache.recreate(this)
-                toast("已设为 ${listOf("512 MB", "1 GB", "2 GB", "4 GB")[i]}，下次播放生效")
+                toast(
+                    host.getString(
+                        R.string.cache_limit_set, listOf(
+                            host.getString(R.string.cache_512mb),
+                            host.getString(R.string.cache_1gb),
+                            host.getString(R.string.cache_2gb),
+                            host.getString(R.string.cache_4gb),
+                        )[i]
+                    )
+                )
                 showPlaySettings()
             }
         })
         col.addView(c)
 
         col.addView(
-            button("返回设置") { showSetup() },
+            button(host.getString(R.string.back_settings)) { showSetup() },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(44),
             ).apply { topMargin = dp(20) },
@@ -244,12 +276,12 @@ class SettingsDialogs(private val host: MainActivity) {
     /** 设置页右侧的「当前值」摘要：一行字说清现在是什么状态，省得点进去才知道 */
     internal fun playSettingsSummary(): String = host.run {
         val decode = when (prefs.decodeMode) {
-            1 -> "软解"
-            2 -> "硬解"
-            else -> "自动解码"
+            1 -> host.getString(R.string.soft_decode)
+            2 -> host.getString(R.string.hard_decode)
+            else -> host.getString(R.string.auto_decode)
         }
-        return (if (prefs.autoNext) "连播" else "单集") + " · " + decode +
-                " · " + prefs.seekStepSeconds + " 秒"
+        return (if (prefs.autoNext) host.getString(R.string.continuous_play) else host.getString(R.string.single_episode)) + " · " + decode +
+                " · " + prefs.seekStepSeconds + host.getString(R.string.seconds_suffix)
     }
 
 
@@ -271,23 +303,24 @@ class SettingsDialogs(private val host: MainActivity) {
         val backFromServer: () -> Unit = {
             if (prefs.serverUrl.isEmpty()) finish() else showSetup()
         }
-        col.addView(topBar("服务器设置", back = backFromServer))
-        col.addView(hintText("填写 LibreTV 服务端的地址与访问密码"))
+        col.addView(topBar(host.getString(R.string.server_settings), back = backFromServer))
+        col.addView(hintText(host.getString(R.string.server_settings_hint)))
 
         // 输入框的 hint 依赖 BuildConfig.DEFAULT_URL，开源版里它是空的 ——
         // 所以字段名必须显式写在框上方，不能指望占位文字。
-        col.addView(sectionLabel("服务器地址"))
+        col.addView(sectionLabel(host.getString(R.string.server_address)))
         val urlField = field(
-            "http://192.168.1.10:8899",
+            host.getString(R.string.server_url_hint),
             prefs.serverUrl.ifEmpty { BuildConfig.DEFAULT_URL },
         )
         col.addView(urlField)
-        col.addView(sectionLabel("访问密码"))
-        val pwdField = field("服务端设置的访问密码", prefs.password, password = true)
+        col.addView(sectionLabel(host.getString(R.string.access_password)))
+        val pwdField = field(host.getString(R.string.password_hint), prefs.password, password = true)
         col.addView(pwdField)
 
         val statusLine = TextView(this).apply {
-            text = if (prefs.serverUrl.isEmpty()) "未连接" else "上次连接：" + prefs.serverUrl
+            text =
+                if (prefs.serverUrl.isEmpty()) host.getString(R.string.not_connected) else host.getString(R.string.last_connected_prefix) + prefs.serverUrl
             setTextColor(Ui.TEXT_FAINT)
             textSize = 13f
             setPadding(0, dp(14), 0, dp(6))
@@ -295,17 +328,17 @@ class SettingsDialogs(private val host: MainActivity) {
         col.addView(statusLine)
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button("连接并登录", primary = true) {
+        bar.addView(button(host.getString(R.string.connect_login), primary = true) {
             val url = urlField.text.toString().trim()
             val pwd = pwdField.text.toString()
             if (url.isEmpty()) {
-                toast("请填服务器地址")
+                toast(host.getString(R.string.enter_server_address))
                 return@button
             }
-            api = Api(url)
+            api = Api(url, this)
             api.restoreCookie(prefs.cookie)
             imageLoader = ImageLoader(api)
-            runApi("正在连接…", {
+            runApi(host.getString(R.string.connecting), {
                 val st = api.status()
                 val verified = if (st.passwordRequired && !st.verified) {
                     api.login(pwd).verified
@@ -317,12 +350,12 @@ class SettingsDialogs(private val host: MainActivity) {
                 prefs.serverUrl = url
                 prefs.password = pw
                 api.currentCookie()?.let { prefs.cookie = it }
-                toast(if (verified) "已连接 v${st.version}" else "已连接，但登录未生效")
+                toast(if (verified) host.getString(R.string.connected_version, st.version) else host.getString(R.string.connected_not_verified))
                 seedFromServer(st)
                 showSetup()
             })
         })
-        bar.addView(button("返回") {
+        bar.addView(button(host.getString(R.string.back)) {
             // 改了没提交也要存下来，避免白填
             if (urlField.text.toString().trim().isNotEmpty()) {
                 prefs.serverUrl = urlField.text.toString().trim()
@@ -364,7 +397,7 @@ class SettingsDialogs(private val host: MainActivity) {
             setPadding(dp(48), dp(22), dp(48), dp(18))
         }
         // 返回时一定要把局域网服务停掉，否则端口一直被占着，下次进来会启动失败
-        col.addView(topBar("扫码添加片源", back = {
+        col.addView(topBar(host.getString(R.string.qr_add_source), back = {
             qrServer?.stop()
             qrServer = null
             showSources()
@@ -372,9 +405,9 @@ class SettingsDialogs(private val host: MainActivity) {
         col.addView(
             hintText(
                 if (qrServer == null) {
-                    "无法在 8765 端口启动接收服务（可能被占用）"
+                    host.getString(R.string.qr_server_failed)
                 } else {
-                    "手机连着同一个 WiFi，扫码后把 sources.json 粘贴进网页，点提交即可导入。"
+                    host.getString(R.string.qr_hint)
                 },
             )
         )
@@ -423,15 +456,15 @@ class SettingsDialogs(private val host: MainActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), 0)
         }
-        box.addView(hintText("填 M3U 播放列表地址。服务端会去抓这个地址，所以必须是公网可访问的（内网地址会被拒）。"))
-        val nameField = field("名称（可留空）")
+        box.addView(hintText(host.getString(R.string.live_source_hint)))
+        val nameField = field(host.getString(R.string.name_optional))
         box.addView(nameField)
-        val urlField = field("https://iptv-org.github.io/iptv/countries/cn.m3u")
+        val urlField = field(host.getString(R.string.live_url_hint))
         box.addView(urlField)
         AlertDialog.Builder(this)
-            .setTitle("添加直播源")
+            .setTitle(host.getString(R.string.add_live_source))
             .setView(box)
-            .setPositiveButton("添加") { _, _ ->
+            .setPositiveButton(host.getString(R.string.add)) { _, _ ->
                 val u = urlField.text.toString().trim()
                 if (u.isEmpty()) return@setPositiveButton
                 val name = nameField.text.toString().trim()
@@ -442,7 +475,7 @@ class SettingsDialogs(private val host: MainActivity) {
                 resetLiveFilters()
                 showLive()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
@@ -451,32 +484,32 @@ class SettingsDialogs(private val host: MainActivity) {
     internal fun removeLiveSourceDialog(): Unit = host.run {
         val sources = prefs.liveSources()
         if (sources.isEmpty()) {
-            toast("还没有直播源")
+            toast(host.getString(R.string.no_live_sources))
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("删除直播源")
+            .setTitle(host.getString(R.string.delete_live_source))
             .setItems(sources.map { it.label }.toTypedArray()) { _, which ->
                 confirmRemoveLiveSource(sources[which].url)
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
 
     internal fun confirmRemoveLiveSource(url: String) = host.run {
         val dialog = AlertDialog.Builder(this)
-            .setTitle("删除这个直播源？")
+            .setTitle(host.getString(R.string.confirm_delete_live_source))
             .setMessage(url)
-            .setPositiveButton("删除") { _, _ ->
+            .setPositiveButton(host.getString(R.string.delete)) { _, _ ->
                 val left = prefs.liveUrls().filter { it != url }
                 prefs.saveLiveUrls(left)
                 if (prefs.activeLiveUrl == url) prefs.activeLiveUrl = left.firstOrNull().orEmpty()
                 resetLiveFilters()
-                toast(if (left.isEmpty()) "已删除，没有直播源了" else "已删除")
+                toast(if (left.isEmpty()) host.getString(R.string.deleted_no_live_sources) else host.getString(R.string.deleted))
                 if (left.isEmpty()) addLiveDialog() else showLive()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .create()
         // 遥控器上 AlertDialog 的按钮默认没有焦点，不主动 requestFocus 的话按 OK 毫无反应，
         // 必须先按一次方向键才能选中 —— 删除这种确认框尤其容易被当成「删不掉」

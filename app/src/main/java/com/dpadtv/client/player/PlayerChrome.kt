@@ -78,7 +78,7 @@ class PlayerChrome(private val host: PlayerActivity) {
         override fun run() {
             if (!::speedText.isInitialized || speedText.visibility != View.VISIBLE) return
             val bps = netSpeedMeter.bitsPerSecond()
-            speedText.text = if (bps != null) "网速 " + formatSpeed(bps) else "测速中…"
+            speedText.text = if (bps != null) host.getString(R.string.speed_prefix) + formatSpeed(bps) else host.getString(R.string.measuring_speed)
             handler.postDelayed(this, 500)
         }
     }
@@ -155,7 +155,7 @@ class PlayerChrome(private val host: PlayerActivity) {
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.RIGHT,
+                Gravity.TOP or Gravity.END,
             ).apply {
                 topMargin = dp(24)
                 rightMargin = dp(28)
@@ -211,29 +211,29 @@ class PlayerChrome(private val host: PlayerActivity) {
             if (session.isLive) {
                 // 直播没有「集」，逐项就是频道。选集面板也不给：频道列表在直播页，
                 // 播放器里只需要前后切
-                actionBar.addView(actionButton("上一频道") {
+                actionBar.addView(actionButton(host.getString(R.string.prev_channel_btn)) {
                     session.switchLiveChannel(-1)
                     showActions()
                 })
-                actionBar.addView(actionButton("下一频道") {
+                actionBar.addView(actionButton(host.getString(R.string.next_channel_btn)) {
                     session.switchLiveChannel(1)
                     showActions()
                 })
             } else {
-                actionBar.addView(actionButton("选集") { picker.showEpisodePicker() })
-                actionBar.addView(actionButton("上集") {
+                actionBar.addView(actionButton(host.getString(R.string.episodes)) { picker.showEpisodePicker() })
+                actionBar.addView(actionButton(host.getString(R.string.prev_episode)) {
                     if (player?.hasPreviousMediaItem() == true) {
                         player?.seekToPreviousMediaItem()
                     } else {
-                        toast("已是第一集")
+                        toast(host.getString(R.string.first_episode))
                     }
                     showActions()
                 })
-                actionBar.addView(actionButton("下集") {
+                actionBar.addView(actionButton(host.getString(R.string.next_episode)) {
                     if (player?.hasNextMediaItem() == true) {
                         player?.seekToNextMediaItem()
                     } else {
-                        toast("已是最后一集")
+                        toast(host.getString(R.string.last_episode))
                     }
                     showActions()
                 })
@@ -241,24 +241,24 @@ class PlayerChrome(private val host: PlayerActivity) {
         }
         // 直播不生成倍速按钮：直播流倍速没有意义（有些台还会因此音画不同步/直接断）
         if (!session.isLive) {
-            speedActionBtn = actionButton("倍速 X1.00") { showSpeedMenu() }
+            speedActionBtn = actionButton(host.getString(R.string.speed_button_initial)) { showSpeedMenu() }
             actionBar.addView(speedActionBtn)
         }
         decodeActionBtn = actionButton(decodeLabel()) { showDecodeMenu() }
         actionBar.addView(decodeActionBtn)
         aspectActionBtn = actionButton(aspectLabel()) { showAspectMenu() }
         actionBar.addView(aspectActionBtn)
-        actionBar.addView(actionButton("重播") {
+        actionBar.addView(actionButton(host.getString(R.string.replay)) {
             player?.seekTo(session.currentIndex, 0L)
             player?.play()
             showActions()
         })
-        actionBar.addView(actionButton("刷新") {
+        actionBar.addView(actionButton(host.getString(R.string.refresh)) {
             player?.let {
                 it.seekTo(session.currentIndex, it.currentPosition)
                 it.prepare()
             }
-            toast("已重新加载")
+            toast(host.getString(R.string.reloaded))
             showActions()
         })
 
@@ -280,14 +280,14 @@ class PlayerChrome(private val host: PlayerActivity) {
 
         // 缓冲提示：转圈 + 文案 + 网速。原来只有一行字，看不出「是在转还是卡死了」
         bufferingText = TextView(host).apply {
-            text = "缓冲中…"
+            text = host.getString(R.string.buffering)
             setTextColor(Ui.TEXT)
             textSize = 17f
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.VISIBLE
         }
         speedText = TextView(host).apply {
-            text = "测速中…"
+            text = host.getString(R.string.measuring_speed)
             setTextColor(Ui.TEXT_DIM)
             textSize = 13f
             setPadding(0, dp(6), 0, 0)
@@ -383,7 +383,7 @@ class PlayerChrome(private val host: PlayerActivity) {
             // 直播没有可跳转的时间轴：不画进度条，时间位改成「直播」。
             // 之前这里显示的是 m3u8 滑动窗口的长度（0:00/0:09），看着像能拖
             seekBar.visibility = View.GONE
-            timeText.text = "直播"
+            timeText.text = host.getString(R.string.live)
             updatePlayPauseIcon()
             return
         }
@@ -395,11 +395,11 @@ class PlayerChrome(private val host: PlayerActivity) {
             seekBar.progress = (pos * 1000 / dur).toInt().coerceIn(0, 1000)
             // 已缓冲部分画在已播放之后（secondaryProgress）
             seekBar.secondaryProgress = (p.bufferedPosition * 1000 / dur).toInt().coerceIn(0, 1000)
-            timeText.text = formatTime(pos) + " / " + formatTime(dur)
+            timeText.text = host.getString(R.string.time_display, formatTime(pos), formatTime(dur))
         } else {
             seekBar.progress = 0
             seekBar.secondaryProgress = 0
-            timeText.text = formatTime(pos) + " / --:--"
+            timeText.text = host.getString(R.string.time_display_unknown, formatTime(pos))
         }
         updatePlayPauseIcon()
     }
@@ -437,7 +437,7 @@ class PlayerChrome(private val host: PlayerActivity) {
     }
 
     private fun formatSpeed(bitsPerSecond: Long): String {
-        if (bitsPerSecond <= 0L) return "测速中…"
+        if (bitsPerSecond <= 0L) return host.getString(R.string.measuring_speed)
         val kbps = bitsPerSecond / 1000.0
         return if (kbps < 1000) "${kbps.toInt()} KB/s"
         else String.format(java.util.Locale.US, "%.1f MB/s", kbps / 1000.0)
@@ -536,21 +536,21 @@ class PlayerChrome(private val host: PlayerActivity) {
     internal fun updateSpeedAction() {
         if (!::speedActionBtn.isInitialized) return
         val s = player?.playbackParameters?.speed ?: prefs.playbackSpeed
-        speedActionBtn.text = "倍速 " + speedLabel(s)
+        speedActionBtn.text = host.getString(R.string.speed_action, speedLabel(s))
         updateSpeedBadge()
     }
 
     /** 把当前值写进按钮标签：不点开菜单也知道现在是「自动解码、适应屏幕」 */
-    private fun decodeLabel(): String = "解码 " + when (prefs.decodeMode) {
-        1 -> "软解"
-        2 -> "硬解"
-        else -> "自动"
+    private fun decodeLabel(): String = host.getString(R.string.decode_prefix) + when (prefs.decodeMode) {
+        1 -> host.getString(R.string.soft_decode)
+        2 -> host.getString(R.string.hard_decode)
+        else -> host.getString(R.string.auto)
     }
 
-    private fun aspectLabel(): String = "画幅 " + when (aspectMode) {
-        1 -> "裁切"
-        2 -> "拉伸"
-        else -> "适应"
+    private fun aspectLabel(): String = host.getString(R.string.aspect_prefix) + when (aspectMode) {
+        1 -> host.getString(R.string.crop)
+        2 -> host.getString(R.string.stretch)
+        else -> host.getString(R.string.fit)
     }
 
     internal fun showSpeedMenu() {
@@ -560,7 +560,7 @@ class PlayerChrome(private val host: PlayerActivity) {
             kotlin.math.abs(it - (player?.playbackParameters?.speed ?: 1f)) < 0.01f
         }
         android.app.AlertDialog.Builder(host)
-            .setTitle("播放倍速")
+            .setTitle(host.getString(R.string.playback_speed_title))
             .setSingleChoiceItems(labels.toTypedArray(), cur.coerceAtLeast(-1)) { d, which ->
                 player?.setPlaybackSpeed(speeds[which])
                 prefs.playbackSpeed = speeds[which]
@@ -568,29 +568,34 @@ class PlayerChrome(private val host: PlayerActivity) {
                 d.dismiss()
                 showProgress()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
     private fun showDecodeMenu() {
-        val names = arrayOf("自动（推荐）", "强制软解", "强制硬解")
+        val names =
+            arrayOf(host.getString(R.string.auto_recommended), host.getString(R.string.force_soft_decode), host.getString(R.string.force_hard_decode))
         android.app.AlertDialog.Builder(host)
-            .setTitle("解码方式（下次打开视频生效）")
+            .setTitle(host.getString(R.string.decode_mode_hint_player))
             .setSingleChoiceItems(names, prefs.decodeMode.coerceIn(0, 2)) { d, which ->
                 prefs.decodeMode = which
                 decodeActionBtn.text = decodeLabel()
                 d.dismiss()
-                toast("已设为：${names[which]}，重新打开视频生效")
+                toast(host.getString(R.string.decode_set_notice, names[which]))
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
     @OptIn(UnstableApi::class)
     private fun showAspectMenu() {
-        val names = arrayOf("适应屏幕", "裁切铺满", "拉伸铺满")
+        val names = arrayOf(
+            host.getString(R.string.aspect_fit_screen),
+            host.getString(R.string.aspect_crop_fill),
+            host.getString(R.string.aspect_stretch_fill)
+        )
         android.app.AlertDialog.Builder(host)
-            .setTitle("显示比例")
+            .setTitle(host.getString(R.string.aspect_ratio))
             .setSingleChoiceItems(names, aspectMode) { d, which ->
                 aspectMode = which
                 playerView.resizeMode = when (which) {
@@ -601,7 +606,7 @@ class PlayerChrome(private val host: PlayerActivity) {
                 aspectActionBtn.text = aspectLabel()
                 d.dismiss()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 

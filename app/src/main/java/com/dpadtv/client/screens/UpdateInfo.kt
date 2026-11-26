@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.core.graphics.toColorInt
 import com.dpadtv.client.BuildConfig
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.ui.button
 import com.dpadtv.client.ui.dp
 import com.dpadtv.client.util.UpdateChecker
@@ -28,14 +29,17 @@ class UpdateInfo(private val host: MainActivity) {
         TextView(this).apply {
             val latest = prefs.latestTag
             val hasNew = UpdateChecker.isNewer(latest, BuildConfig.VERSION_NAME)
-            val devTag = if (BuildConfig.TEST_BUILD) "（测试版）" else ""
-            val head = "DpadTV v" + BuildConfig.VERSION_NAME + devTag + if (hasNew) "  •  有新版本 $latest" else ""
-            val tail = "\n项目主页  github.com/AresCNZJ/DpadTV\n" +
-                    "免责声明：本应用仅为聚合客户端，不提供、不存储任何音视频内容，所有内容均来自用户自行配置的第三方接口。"
+            val devTag = if (BuildConfig.TEST_BUILD) host.getString(R.string.test_build_tag) else ""
+            val head = host.getString(R.string.app_name_version) + BuildConfig.VERSION_NAME + devTag + if (hasNew) host.getString(
+                R.string.new_version_dot,
+                latest
+            ) else ""
+            val tail = host.getString(R.string.footer_homepage) +
+                    host.getString(R.string.disclaimer)
             val span = SpannableString(head + tail)
             if (hasNew) {
                 // 版本号后面加红点 + 提示，用警示色强调
-                val start = ("DpadTV v" + BuildConfig.VERSION_NAME).length
+                val start = (host.getString(R.string.app_name_version) + BuildConfig.VERSION_NAME).length
                 span.setSpan(
                     ForegroundColorSpan(0xFFEF4444.toInt()),
                     start,
@@ -71,7 +75,7 @@ class UpdateInfo(private val host: MainActivity) {
                 prefs.latestTag = info.tag
                 prefs.latestNotes = info.notes
                 prefs.latestUrl = info.url
-                if (firstSeen) toast("发现新版本 ${info.tag}，首页右上角可查看")
+                if (firstSeen) toast(host.getString(R.string.new_version_found, info.tag))
             } else {
                 prefs.latestTag = ""
                 prefs.latestNotes = ""
@@ -109,7 +113,7 @@ class UpdateInfo(private val host: MainActivity) {
         val tag = prefs.latestTag
         if (!UpdateChecker.isNewer(tag, BuildConfig.VERSION_NAME)) return null
         val unseen = prefs.updateBannerSeen != tag
-        return button(if (unseen) "● 新版本 $tag" else "新版本 $tag") {
+        return button(if (unseen) host.getString(R.string.new_version_unseen, tag) else host.getString(R.string.new_version, tag)) {
             prefs.updateBannerSeen = tag
             showUpdateDetail()
         }.apply {
@@ -118,7 +122,7 @@ class UpdateInfo(private val host: MainActivity) {
     }
 
     internal fun showUpdateDetail(): Unit = host.run {
-        val notes = prefs.latestNotes.ifEmpty { "（这个版本没有提供更新说明）" }
+        val notes = prefs.latestNotes.ifEmpty { host.getString(R.string.no_release_notes) }
         val url = prefs.latestUrl.ifEmpty { "https://github.com/AresCNZJ/DpadTV/releases" }
 
         // 左栏：更新说明，内容长时可滚动
@@ -152,7 +156,7 @@ class UpdateInfo(private val host: MainActivity) {
             gravity = Gravity.CENTER_HORIZONTAL
             addView(qrCard, LinearLayout.LayoutParams(dp(196), dp(196)))
             addView(TextView(host).apply {
-                text = "扫码下载"
+                text = host.getString(R.string.scan_to_download)
                 setTextColor("#94a3b8".toColorInt())
                 textSize = 13f
                 setPadding(0, dp(12), 0, 0)
@@ -173,9 +177,9 @@ class UpdateInfo(private val host: MainActivity) {
         }
 
         AlertDialog.Builder(host)
-            .setTitle("新版本 " + prefs.latestTag + "（当前 " + BuildConfig.VERSION_NAME + "）")
+            .setTitle(host.getString(R.string.new_version_prefix) + prefs.latestTag + host.getString(R.string.current_version_prefix) + BuildConfig.VERSION_NAME + "）")
             .setView(row)
-            .setPositiveButton("知道了") { _, _ -> showRecommend() }
+            .setPositiveButton(host.getString(R.string.got_it)) { _, _ -> showRecommend() }
             .show()
     }
 }

@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.LinearLayout
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.ui.PosterHolder
 import com.dpadtv.client.ui.bindPoster
@@ -51,23 +52,26 @@ class SearchResults(private val host: MainActivity) {
         val col = screen()
         col.addView(
             topBar(
-                "搜索结果",
+                host.getString(R.string.search_results),
                 back = { backFromResults() },
-                tail = "${resultGroups.size} 部 · ${visible.size} 条",
+                tail = host.getString(R.string.results_tail, resultGroups.size, visible.size),
             )
         )
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         bar.addView(
             chip(
-                if (sourcesManager.sourceFilter.isEmpty()) "全部来源" else "来源：${sourcesManager.sourceFilter}",
+                if (sourcesManager.sourceFilter.isEmpty()) host.getString(R.string.all_sources) else host.getString(
+                    R.string.source_filter_label,
+                    sourcesManager.sourceFilter
+                ),
                 active = sourcesManager.sourceFilter.isNotEmpty(),
             ) { pickSourceFilter() })
-        bar.addView(button("重新搜索") { showHome() })
+        bar.addView(button(host.getString(R.string.search_again)) { showHome() })
         col.addView(hScroll(bar))
 
         if (resultGroups.isEmpty()) {
-            col.addView(hintText("没有匹配的结果，换个片名或增加片源试试"))
+            col.addView(hintText(host.getString(R.string.no_results)))
             setScreen(col)
             return@run
         }
@@ -89,9 +93,9 @@ class SearchResults(private val host: MainActivity) {
 
     /** 来源筛选：多源搜同一部片时，先把结果收窄到一个采集站 */
     internal fun pickSourceFilter(): Unit = host.run {
-        val names = listOf("全部来源") + lastResults.map { it.sourceName }.distinct().sorted()
+        val names = listOf(host.getString(R.string.all_sources)) + lastResults.map { it.sourceName }.distinct().sorted()
         AlertDialog.Builder(this)
-            .setTitle("只看某个采集站的结果")
+            .setTitle(host.getString(R.string.filter_source_title))
             .setItems(names.toTypedArray()) { _, which ->
                 sourcesManager.sourceFilter = if (which == 0) "" else names[which]
                 showResults()
@@ -116,7 +120,7 @@ class SearchResults(private val host: MainActivity) {
                 holder,
                 first.pic,
                 title,
-                meta = if (srcs.size > 1) "${srcs.size} 个来源" else srcs.firstOrNull().orEmpty(),
+                meta = if (srcs.size > 1) host.getString(R.string.source_count, srcs.size) else srcs.firstOrNull().orEmpty(),
             )
             holder.cell.setOnClickListener { host.openDetail(first) }
             return holder.cell
@@ -126,7 +130,7 @@ class SearchResults(private val host: MainActivity) {
     internal fun ensureHotSearch(): Unit = host.run {
         if (hotSearchTitles.size >= 3) return@run
         scope.launch {
-            val specs = listOf("movie" to "热门", "tv" to "热门", "show" to "综艺")
+            val specs = listOf("movie" to host.getString(R.string.hot), "tv" to host.getString(R.string.hot), "show" to host.getString(R.string.show))
             for ((type, tag) in specs) {
                 if (hotSearchTitles.containsKey(type)) continue
                 val items = withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -143,26 +147,26 @@ class SearchResults(private val host: MainActivity) {
     /** 清空搜索记录：误按一下就要重新攒，先问一句 */
     internal fun confirmClearSearchHistory(): Unit = host.run {
         AlertDialog.Builder(this)
-            .setTitle("清空搜索记录？")
-            .setMessage("只会清掉这一页的「最近搜索」，观看记录不受影响。")
-            .setPositiveButton("清空") { _, _ ->
+            .setTitle(host.getString(R.string.clear_search_history_title))
+            .setMessage(host.getString(R.string.clear_search_history_msg))
+            .setPositiveButton(host.getString(R.string.clear)) { _, _ ->
                 prefs.clearSearchHistory()
                 showHome()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
     internal fun doSearch(keyword: String): Unit = host.run {
         val kw = keyword.trim()
         if (kw.isEmpty()) {
-            toast("请输入片名"); return@run
+            toast(host.getString(R.string.enter_title)); return@run
         }
         // 在搜索页发起 = 返回时回搜索页；在首页点海报发起 = 返回时回首页
         resultsFrom = if (currentScreen == "home") "home" else "recommend"
         var sources = prefs.sources().filter { it.enabled }
         if (sources.isEmpty()) {
-            toast("没有启用的片源，去「片源管理」开启或添加"); showSources(); return@run
+            toast(host.getString(R.string.no_enabled_sources)); showSources(); return@run
         }
         // 「搜索仅用可用源」开关：只搜测试可用且真出过结果的源。
         // 一个可用源都没有时（比如都还没测试过）不硬卡住，退回全部启用源并提示，
@@ -172,10 +176,10 @@ class SearchResults(private val host: MainActivity) {
             if (usable.isNotEmpty()) {
                 sources = usable
             } else {
-                toast("暂无「可用且有结果」的源，本次仍搜全部 ${sources.size} 个启用源")
+                toast(host.getString(R.string.no_usable_sources, sources.size))
             }
         }
-        runApi("正在搜索「$kw」（${sources.size} 个源，可能需要几秒）…", {
+        runApi(host.getString(R.string.searching, kw, sources.size), {
             val first = api.search(kw, sources)
             // 兜底：豆瓣条目常带「（2023）」「：副标题」这类噪声，采集站匹配不到时再试一次干净片名
             if (first.items.isNotEmpty()) {
@@ -187,14 +191,14 @@ class SearchResults(private val host: MainActivity) {
         }, { result ->
             prefs.addSearchHistory(kw)
             lastResults = result.items
-            val failedNote = if (result.failures > 0) "（${result.failures} 个源无响应）" else ""
+            val failedNote = if (result.failures > 0) host.getString(R.string.failed_note, result.failures) else ""
             if (result.items.isEmpty()) {
                 // 没搜到就把关键词留在框里，方便改一个字重搜
-                toast("没有找到结果$failedNote，换个片名或别的源试试")
+                toast(host.getString(R.string.no_results_found, failedNote))
                 showHome()
             } else {
                 searchDraft = ""
-                toast("找到 ${result.items.size} 个结果$failedNote")
+                toast(host.getString(R.string.results_found, result.items.size, failedNote))
                 showResults()
             }
         })

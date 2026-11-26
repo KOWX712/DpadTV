@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.LinearLayout
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.HistoryEntry
 import com.dpadtv.client.ui.PosterHolder
 import com.dpadtv.client.ui.bindPoster
@@ -46,19 +47,19 @@ class HistoryCards(private val host: MainActivity) {
         val col = screen()
         col.addView(
             topBar(
-                "继续观看",
+                host.getString(R.string.continue_watching),
                 back = { showRecommend() },
-                tail = "${items2.size} 条",
+                tail = host.getString(R.string.count_items, items2.size),
             )
         )
 
         if (items2.isEmpty()) {
-            col.addView(hintText("还没有观看记录。播过的片子会出现在这里，方便接着看。"))
+            col.addView(hintText(host.getString(R.string.no_history)))
             setScreen(col)
             return
         }
 
-        col.addView(sectionLabel("选中即从上次位置继续播放 · 长按删除"))
+        col.addView(sectionLabel(host.getString(R.string.history_hint)))
         val grid = posterGrid(6)
         grid.adapter = object : BaseAdapter() {
             override fun getCount() = items2.size
@@ -82,7 +83,7 @@ class HistoryCards(private val host: MainActivity) {
         }
         grid.setOnItemLongClickListener { _, _, pos, _ ->
             prefs.removeHistory(items2[pos].playUrl)
-            toast("已删除该条")
+            toast(host.getString(R.string.history_deleted))
             showHistoryCards()
             true
         }
@@ -93,9 +94,9 @@ class HistoryCards(private val host: MainActivity) {
         )
 
         col.addView(
-            button("清空观看历史") {
+            button(host.getString(R.string.clear_history)) {
                 prefs.clearHistory()
-                toast("已清空")
+                toast(host.getString(R.string.cleared))
                 showHistoryCards()
             },
             LinearLayout.LayoutParams(

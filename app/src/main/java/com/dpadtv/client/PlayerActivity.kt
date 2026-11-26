@@ -111,7 +111,7 @@ class PlayerActivity : ComponentActivity() {
         }
 
         if (session.urls.isEmpty()) {
-            Toast.makeText(this, "没有播放地址", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.no_playback_url), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -120,7 +120,7 @@ class PlayerActivity : ComponentActivity() {
 
         chrome.updateSpeedAction()
         if (!session.isLive && kotlin.math.abs(prefs.playbackSpeed - 1f) > 0.01f) {
-            toast("当前倍速 ${chrome.speedLabel(prefs.playbackSpeed)}（在上键菜单里可改回 X1.00）")
+            toast(getString(R.string.current_speed_notice, chrome.speedLabel(prefs.playbackSpeed)))
         }
         handler.postDelayed(session.saveTick, SAVE_INTERVAL_MS)
         chrome.updatePlayPauseIcon()
@@ -184,7 +184,7 @@ class PlayerActivity : ComponentActivity() {
                 // 直播没有倍速：上键和一众「呼出操作栏」的键一样用
                 if (session.isLive) {
                     chrome.showActions()
-                    toast("直播不支持倍速")
+                    toast(getString(R.string.live_no_speed))
                 } else {
                     chrome.showSpeedMenu()
                 }

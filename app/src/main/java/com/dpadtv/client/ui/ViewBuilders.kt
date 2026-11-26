@@ -25,9 +25,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import com.dpadtv.client.MainActivity
-import androidx.core.graphics.toColorInt
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
+import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 
 /** dp 转像素。Ui.dp 的短别名，抽到 ui 包后所有控件组装共用一份。 */
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -214,7 +215,7 @@ fun Context.topBar(title: String, back: (() -> Unit)? = null, tail: String = "")
         setPadding(0, 0, 0, dp(12))
     }
     if (back != null) {
-        row.addView(button("返回") { back() })
+        row.addView(button(getString(R.string.back)) { back() })
     } else {
         row.addView(brandRow(false))
     }
@@ -472,7 +473,7 @@ fun MainActivity.bindPoster(
     if (rating.isEmpty()) {
         holder.badge.visibility = View.GONE
     } else {
-        holder.badge.text = "★ $rating"
+        holder.badge.text = getString(R.string.rating_badge, rating)
         holder.badge.visibility = View.VISIBLE
     }
     // 复用时要校验 URL，否则快速滚动会把上一张图贴到新卡片上

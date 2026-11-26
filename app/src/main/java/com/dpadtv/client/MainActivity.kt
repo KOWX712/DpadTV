@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
     private val storagePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) {
-                toast("没有存储权限，读不到 U 盘文件")
+                toast(getString(R.string.error_no_storage_permission))
             } else
                 showFileBrowser()
         }
@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
     internal fun openDocument() = openDocumentLauncher.launch(arrayOf("*/*"))
 
     private fun importPickedDocument(uri: Uri) {
-        runApi("读取文件…", {
+        runApi(getString(R.string.reading_file), {
             contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
         }, { text -> importText(text) })
     }
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        api = Api(prefs.serverUrl.ifEmpty { BuildConfig.DEFAULT_URL })
+        api = Api(prefs.serverUrl.ifEmpty { BuildConfig.DEFAULT_URL }, this)
         api.restoreCookie(prefs.cookie)
         imageLoader = ImageLoader(api)
         settingsDialogs = SettingsDialogs(this)
@@ -227,16 +227,16 @@ class MainActivity : ComponentActivity() {
     }
 
 
-    internal fun progress(text: String = "加载中…") {
+    internal fun progress(text: String? = null) {
         dismissProgress()
         busyDialog = AlertDialog.Builder(this)
-            .setMessage(text)
+            .setMessage(text ?: getString(R.string.loading))
             // 网络挂住时不能把用户锁死在弹窗里（公共采集站经常超时）
             .setCancelable(true)
             .setOnCancelListener {
                 job?.cancel()
                 busyDialog = null
-                toast("已取消")
+                toast(getString(R.string.cancelled))
             }
             .show()
     }
@@ -252,9 +252,9 @@ class MainActivity : ComponentActivity() {
 
 
     /** 统一切到后台线程调用 API，异常在 UI 线程上提示。 */
-    internal fun <T> runApi(loading: String? = "加载中…", block: () -> T, then: (T) -> Unit) {
+    internal fun <T> runApi(loading: String? = null, block: () -> T, then: (T) -> Unit) {
         job?.cancel()
-        if (loading != null) progress(loading)
+        if (loading != null) progress(loading) else progress()
         job = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { block() }
@@ -265,10 +265,10 @@ class MainActivity : ComponentActivity() {
                 val msg = describe(e)
                 // 以前失败只弹一个一秒就消失的 toast，网络抖动时用户会以为「点了没反应」
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("请求失败")
+                    .setTitle(getString(R.string.request_failed))
                     .setMessage(msg)
-                    .setPositiveButton("重试") { _, _ -> runApi(loading, block, then) }
-                    .setNegativeButton("取消", null)
+                    .setPositiveButton(getString(R.string.retry)) { _, _ -> runApi(loading, block, then) }
+                    .setNegativeButton(getString(R.string.cancel), null)
                     .show()
             }
         }
@@ -284,13 +284,13 @@ class MainActivity : ComponentActivity() {
             }
             when {
                 serverMsg.isNotEmpty() -> "$serverMsg（HTTP ${e.status}）"
-                e.status == 401 -> "密码错误"
-                e.status == 429 -> "尝试次数过多，请等 10 分钟"
-                else -> "请求失败 HTTP ${e.status}"
+                e.status == 401 -> getString(R.string.wrong_password)
+                e.status == 429 -> getString(R.string.too_many_attempts)
+                else -> getString(R.string.request_failed_http, e.status)
             }
         }
 
-        else -> "网络失败：${e.message ?: e.javaClass.simpleName}"
+        else -> getString(R.string.network_failed, e.message ?: e.javaClass.simpleName)
     }
 
     /* --------------------------------------------------------- 启动与服务器配置 */
@@ -316,10 +316,10 @@ class MainActivity : ComponentActivity() {
     /** 退出确认：多一层确认，避免遥控器误触直接结束应用 */
     internal fun confirmExit() {
         val dialog = AlertDialog.Builder(this)
-            .setTitle("退出 DpadTV？")
-            .setMessage("播放进度已经保存，下次打开可以接着看。")
-            .setPositiveButton("退出") { _, _ -> finish() }
-            .setNegativeButton("取消", null)
+            .setTitle(getString(R.string.confirm_exit_title))
+            .setMessage(getString(R.string.confirm_exit_message))
+            .setPositiveButton(getString(R.string.exit)) { _, _ -> finish() }
+            .setNegativeButton(getString(R.string.cancel), null)
             .create()
         // 默认焦点给「取消」：这个弹窗存在的意义就是防误触，
         // 默认停在「退出」上，误触者再按一下 OK 就真退了

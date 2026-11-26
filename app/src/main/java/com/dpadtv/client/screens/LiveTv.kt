@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.Channel
 import com.dpadtv.client.data.FavLive
 import com.dpadtv.client.ui.applyFocusStyle
@@ -74,15 +75,15 @@ class LiveTv(private val host: MainActivity) {
             return
         }
         val active = prefs.activeLiveUrl.ifEmpty { sources.firstOrNull()?.url.orEmpty() }
-        val activeLabel = sources.firstOrNull { it.url == active }?.label ?: "未命名"
+        val activeLabel = sources.firstOrNull { it.url == active }?.label ?: host.getString(R.string.unnamed)
 
         // 收藏夹：不分直播源，直接铺收藏列表
         if (liveShowFavorites) {
             val favs = favoritesAsChannels()
             renderLivePage(
                 shown = favs,
-                title = "收藏夹",
-                tail = if (favs.isEmpty()) "还没有收藏" else "${favs.size} 个频道 · 不分直播源",
+                title = host.getString(R.string.favorites),
+                tail = if (favs.isEmpty()) host.getString(R.string.no_favorites) else host.getString(R.string.favorites_tail, favs.size),
                 activeLabel = activeLabel,
             )
             return
@@ -92,11 +93,11 @@ class LiveTv(private val host: MainActivity) {
             // 源变了（或首次进入）就清掉上一次的分组/可用筛选，否则可能筛出空列表
             liveGroupFilter = ""
             liveOnlyAlive = false
-            runApi("正在加载频道…", { api.liveChannels(active) }, { list ->
+            runApi(host.getString(R.string.loading_channels), { api.liveChannels(active) }, { list ->
                 liveChannels = list
                 liveChannelSource = active
                 liveProbeResult.clear()
-                if (list.isEmpty()) toast("没解析到频道，换个直播源试试") else showLive()
+                if (list.isEmpty()) toast(host.getString(R.string.no_channels)) else showLive()
             })
             return
         }
@@ -112,10 +113,10 @@ class LiveTv(private val host: MainActivity) {
 
         val dead = liveProbeResult.count { !it.value }
         val tail = buildString {
-            append("${shown.size}/${channels.size} 个频道")
-            if (liveProbeResult.isNotEmpty()) append(" · 死链 $dead")
+            append(host.getString(R.string.channel_count, shown.size, channels.size))
+            if (liveProbeResult.isNotEmpty()) append(host.getString(R.string.dead_count, dead))
         }
-        renderLivePage(shown, "直播", tail, activeLabel)
+        renderLivePage(shown, host.getString(R.string.live), tail, activeLabel)
     }
 
     /** 直播页统一的渲染：频道列表 + 顶部操作条，两种模式（当前源 / 收藏夹）共用 */
@@ -129,16 +130,20 @@ class LiveTv(private val host: MainActivity) {
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (liveShowFavorites) {
-            bar.addView(button("返回频道") { liveShowFavorites = false; showLive() })
+            bar.addView(button(host.getString(R.string.back_to_channels)) { liveShowFavorites = false; showLive() })
         } else {
-            bar.addView(button("源：" + activeLabel.take(12)) { pickLiveSource() })
-            bar.addView(button("添加直播源") { addLiveDialog() })
-            bar.addView(button("删除") { removeLiveSourceDialog() })
+            bar.addView(button(host.getString(R.string.source_prefix) + activeLabel.take(12)) { pickLiveSource() })
+            bar.addView(button(host.getString(R.string.add_live_source)) { addLiveDialog() })
+            bar.addView(button(host.getString(R.string.delete)) { removeLiveSourceDialog() })
             bar.addView(
-                button(if (liveGroupFilter.isEmpty()) "分组" else "分组：" + liveGroupFilter.take(10)) {
-                    val groups = listOf("全部分组") + liveShown.map { it.group }.distinct().sorted()
+                button(
+                    if (liveGroupFilter.isEmpty()) host.getString(R.string.group) else host.getString(R.string.group_prefix) + liveGroupFilter.take(
+                        10
+                    )
+                ) {
+                    val groups = listOf(host.getString(R.string.all_groups)) + liveShown.map { it.group }.distinct().sorted()
                     AlertDialog.Builder(this)
-                        .setTitle("按分组筛选")
+                        .setTitle(host.getString(R.string.filter_by_group))
                         .setItems(groups.toTypedArray()) { _, which ->
                             liveGroupFilter = if (which == 0) "" else groups[which]
                             showLive()
@@ -147,16 +152,16 @@ class LiveTv(private val host: MainActivity) {
                 },
             )
         }
-        bar.addView(button(if (liveShowFavorites) "收藏夹中" else "收藏夹") {
+        bar.addView(button(if (liveShowFavorites) host.getString(R.string.in_favorites) else host.getString(R.string.favorites)) {
             if (!liveShowFavorites) liveShowFavorites = true
             showLive()
         })
-        bar.addView(button("测活") { probeLiveChannels(liveShown) })
+        bar.addView(button(host.getString(R.string.probe)) { probeLiveChannels(liveShown) })
         if (!liveShowFavorites) {
-            bar.addView(button(if (liveOnlyAlive) "只看可用 ✓" else "只看可用") {
+            bar.addView(button(if (liveOnlyAlive) host.getString(R.string.only_alive_on) else host.getString(R.string.only_alive)) {
                 if (!liveOnlyAlive && liveProbeResult.isEmpty()) {
                     // 还没测过就开筛选只会得到空列表，先提示去测活
-                    toast("还没有测活结果，先点「测活」")
+                    toast(host.getString(R.string.probe_first))
                 } else {
                     liveOnlyAlive = !liveOnlyAlive
                     showLive()
@@ -165,7 +170,7 @@ class LiveTv(private val host: MainActivity) {
         }
         col.addView(hScroll(bar))
 
-        col.addView(hintText("选中频道后：按右键收藏 ★，按左键取消收藏"))
+        col.addView(hintText(host.getString(R.string.live_key_hint)))
 
         val sorted = shown.sortedWith(compareBy({ it.group }, { it.name }))
         liveSorted = sorted
@@ -224,10 +229,10 @@ class LiveTv(private val host: MainActivity) {
                     val ch = liveSorted.getOrNull(pos) ?: return@setOnKeyListener false
                     if (!prefs.isFavorite(ch.url)) {
                         prefs.toggleFavorite(FavLive(ch.name, ch.url, ch.group))
-                        toast("已收藏：${ch.name}")
+                        toast(host.getString(R.string.favorited, ch.name))
                         refreshRow(pos)
                     } else {
-                        toast("已经在收藏夹里了")
+                        toast(host.getString(R.string.already_favorited))
                     }
                     true
                 }
@@ -236,10 +241,10 @@ class LiveTv(private val host: MainActivity) {
                     val ch = liveSorted.getOrNull(pos) ?: return@setOnKeyListener false
                     if (prefs.isFavorite(ch.url)) {
                         prefs.toggleFavorite(FavLive(ch.name, ch.url, ch.group))
-                        toast("已取消收藏：${ch.name}")
+                        toast(host.getString(R.string.unfavorited, ch.name))
                         if (liveShowFavorites) showLive() else refreshRow(pos)
                     } else {
-                        toast("这个频道还没收藏")
+                        toast(host.getString(R.string.not_favorited))
                     }
                     true
                 }
@@ -283,7 +288,7 @@ class LiveTv(private val host: MainActivity) {
     }
 
     internal fun favoritesAsChannels(): List<Channel> = host.run {
-        prefs.favorites().map { Channel(it.name, it.url, it.group.ifEmpty { "收藏" }, "") }
+        prefs.favorites().map { Channel(it.name, it.url, it.group.ifEmpty { host.getString(R.string.favorite) }, "") }
     }
 
     /** 换源时把「分组筛选」和「只看可用」一起清掉，否则新源里可能一个都筛不出来 */
@@ -297,27 +302,36 @@ class LiveTv(private val host: MainActivity) {
 
     /** 当前源的分组信息是否可用：全都空或全是一个「其他」就说明 m3u 里没带分组 */
     internal fun hasUsableGroups(): Boolean = host.run {
-        liveChannels.map { it.group.trim() }.filter { it.isNotEmpty() && it != "其他" }.distinct().size > 1
+        liveChannels.map { it.group.trim() }.filter { it.isNotEmpty() && it != host.getString(R.string.other) }.distinct().size > 1
     }
 
     /** 没有分组的源，按频道名粗分类 —— 只是让列表能看，不追求精确 */
     internal fun inferLiveGroup(name: String): String = when {
-        name.contains("CCTV", true) || name.contains("央视", true) -> "央视"
-        name.contains("卫视") -> "卫视"
-        name.contains("春晚") -> "春晚"
+        name.contains("CCTV", true) || name.contains(host.getString(R.string.group_cctv), true) -> host.getString(R.string.group_cctv)
+        name.contains(host.getString(R.string.group_satellite)) -> host.getString(R.string.group_satellite)
+        name.contains(host.getString(R.string.group_gala)) -> host.getString(R.string.group_gala)
         name.contains("4K", true) || name.contains("8K", true) -> "4K/8K"
-        name.contains("电影") || name.contains("影视") || name.contains("剧场") -> "影视"
-        name.contains("少儿") || name.contains("动画") || name.contains("卡通") -> "少儿"
-        name.contains("纪录") || name.contains("纪实") -> "纪录"
-        name.contains("体育") || name.contains("足球") || name.contains("篮球") -> "体育"
-        name.contains("新闻") -> "新闻"
-        name.contains("音乐") || name.contains("MV", true) -> "音乐"
-        name.contains("地方") || name.contains("都市") -> "地方"
+        name.contains(host.getString(R.string.movie)) || name.contains(host.getString(R.string.group_movie_tv)) || name.contains(host.getString(R.string.kw_theater)) -> host.getString(
+            R.string.group_movie_tv
+        )
+
+        name.contains(host.getString(R.string.group_kids)) || name.contains(host.getString(R.string.kw_anime)) || name.contains(host.getString(R.string.kw_cartoon)) -> host.getString(
+            R.string.group_kids
+        )
+
+        name.contains(host.getString(R.string.group_documentary)) || name.contains(host.getString(R.string.kw_documentary_alt)) -> host.getString(R.string.group_documentary)
+        name.contains(host.getString(R.string.group_sports)) || name.contains(host.getString(R.string.kw_football)) || name.contains(host.getString(R.string.kw_basketball)) -> host.getString(
+            R.string.group_sports
+        )
+
+        name.contains(host.getString(R.string.group_news)) -> host.getString(R.string.group_news)
+        name.contains(host.getString(R.string.group_music)) || name.contains("MV", true) -> host.getString(R.string.group_music)
+        name.contains(host.getString(R.string.group_local)) || name.contains(host.getString(R.string.kw_urban)) -> host.getString(R.string.group_local)
         else -> {
             // 关键词都没命中时：中文名归「其他」，英文名按首字母分桶
             // （iptv-org 的 cn.m3u 全是英文台名，不这么做就是 500 多行挤在一个「其他」里）
             val c = name.firstOrNull()
-            if (c != null && c.code < 128 && c.isLetter()) c.uppercaseChar().toString() else "其他"
+            if (c != null && c.code < 128 && c.isLetter()) c.uppercaseChar().toString() else host.getString(R.string.other)
         }
     }
 
@@ -327,12 +341,12 @@ class LiveTv(private val host: MainActivity) {
      */
     internal fun probeLiveChannels(list: List<Channel>): Unit = host.run {
         if (list.isEmpty()) {
-            toast("没有可测的频道")
+            toast(host.getString(R.string.no_channels_to_probe))
             return
         }
         val target = list.take(80)
         scope.launch {
-            progress("正在测活 ${target.size} 个频道…")
+            progress(host.getString(R.string.probing_channels, target.size))
             val results = withContext(Dispatchers.IO) {
                 val out = mutableListOf<Pair<Channel, Boolean>>()
                 for (chunk in target.chunked(8)) {
@@ -345,7 +359,7 @@ class LiveTv(private val host: MainActivity) {
             dismissProgress()
             results.forEach { (ch, ok) -> liveProbeResult[ch.url] = ok }
             val ok = results.count { it.second }
-            toast("测活完成：$ok/${results.size} 个能连上")
+            toast(host.getString(R.string.probe_done, ok, results.size))
             showLive()
         }
     }
@@ -357,13 +371,13 @@ class LiveTv(private val host: MainActivity) {
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("选择直播源")
+            .setTitle(host.getString(R.string.select_live_source))
             .setItems(sources.map { it.label }.toTypedArray()) { _, which ->
                 prefs.activeLiveUrl = sources[which].url
                 resetLiveFilters()
                 showLive()
             }
-            .setPositiveButton("添加新的") { _, _ -> addLiveDialog() }
+            .setPositiveButton(host.getString(R.string.add_new)) { _, _ -> addLiveDialog() }
             .show()
     }
 }

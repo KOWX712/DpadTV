@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.core.view.isNotEmpty
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.PlayerActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.Detail
 import com.dpadtv.client.data.DoubanItem
 import com.dpadtv.client.data.HomeBar
@@ -54,7 +55,7 @@ class HomeFeed(private val host: MainActivity) {
     internal var recommendItems: List<DoubanItem> = emptyList()
     internal var mediaType = "tv"
     internal var recommendPage = 0
-    internal var recommendTag = "热门"
+    internal var recommendTag = host.getString(R.string.hot)
     internal var isLoadingMore = false
     internal var noMoreRecommend = false
     internal var suppressAutoLoad = false
@@ -94,11 +95,14 @@ class HomeFeed(private val host: MainActivity) {
         val enabledSources = prefs.sources().count { it.enabled }
         header.addView(
             chip(
-                if (enabledSources == 0) "片源未配置" else "片源 $enabledSources 个",
+                if (enabledSources == 0) host.getString(R.string.no_sources_configured) else host.getString(
+                    R.string.enabled_sources_chip,
+                    enabledSources
+                ),
             ) { showSources() })
         col.addView(header)
 
-        val keywordField = field("输入影片名称…", searchResults.searchDraft)
+        val keywordField = field(host.getString(R.string.search_hint), searchResults.searchDraft)
         // 热门搜索是异步加载的，加载完会重建这一页；不保留草稿的话，
         // 用户正好在打字时输入会被清空（真机上很难受，也很难复现）
         keywordField.addTextChangedListener(object : android.text.TextWatcher {
@@ -117,7 +121,7 @@ class HomeFeed(private val host: MainActivity) {
         // 输入框占满剩余宽度：原先写死 580dp，低分辨率电视上会被搜索按钮挤出去
         searchRow.addView(keywordField, LinearLayout.LayoutParams(0, dp(52), 1f))
         searchRow.addView(
-            button("搜索", primary = true) { doSearch(keywordField.text.toString()) },
+            button(host.getString(R.string.search), primary = true) { doSearch(keywordField.text.toString()) },
             // 和输入框同为 52dp：原先按钮 44dp，两个控件顶边错位，看着像没对齐
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(52),
@@ -135,7 +139,7 @@ class HomeFeed(private val host: MainActivity) {
             .distinct()
             .take(12)
         if (hot.isNotEmpty()) {
-            col.addView(sectionLabel("热门"))
+            col.addView(sectionLabel(host.getString(R.string.hot)))
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, 0, 0, dp(6))
@@ -144,15 +148,15 @@ class HomeFeed(private val host: MainActivity) {
             col.addView(hScroll(row))
         }
 
-        col.addView(sectionLabel("最近搜索"))
+        col.addView(sectionLabel(host.getString(R.string.recent_search)))
         val history = prefs.searchHistory()
         if (history.isEmpty()) {
-            col.addView(hintText("还没有搜索记录。输入片名按搜索，或点上面的热门词。"))
+            col.addView(hintText(host.getString(R.string.no_search_history)))
         } else {
             // 清空历史是低频且不可撤销的操作，放在列表最后一行，
             // 不跟「搜索」抢主操作位（原先是搜索框旁边的一个按钮）
             val listView = newList()
-            bindList(listView, history.map { it } + "清空搜索记录", onItem = { idx ->
+            bindList(listView, history.map { it } + host.getString(R.string.clear_search_history), onItem = { idx ->
                 if (idx == history.size) {
                     confirmClearSearchHistory()
                 } else {
@@ -198,7 +202,7 @@ class HomeFeed(private val host: MainActivity) {
                 if (currentScreen != "detail" || openItem != item) return@launch
                 if (detail.episodes.isEmpty()) {
                     detailState = "error"
-                    detailError = "这个来源没有可播放地址"
+                    detailError = host.getString(R.string.no_playable_url)
                     showDetail(item, null)
                 } else {
                     detailState = ""
@@ -222,12 +226,12 @@ class HomeFeed(private val host: MainActivity) {
         val col = screen(padH = 48, padV = 18)
         col.addView(
             topBar(
-                "详情",
+                host.getString(R.string.detail),
                 back = { backFromDetail() },
                 tail = when {
-                    episodes.isNotEmpty() -> "共 ${episodes.size} 集"
-                    detailState == "loading" -> "加载中…"
-                    detailState == "error" -> "加载失败"
+                    episodes.isNotEmpty() -> host.getString(R.string.episode_count, episodes.size)
+                    detailState == "loading" -> host.getString(R.string.loading)
+                    detailState == "error" -> host.getString(R.string.load_failed)
                     else -> ""
                 },
             )
@@ -279,7 +283,7 @@ class HomeFeed(private val host: MainActivity) {
         val desc = stripHtml(detail?.info?.desc.orEmpty())
         if (actor.isNotEmpty()) {
             info.addView(TextView(this).apply {
-                text = "主演  $actor"
+                text = host.getString(R.string.starring, actor)
                 textSize = 13f
                 setTextColor(Ui.TEXT_FAINT)
                 maxLines = 1
@@ -331,11 +335,11 @@ class HomeFeed(private val host: MainActivity) {
             val watchedAt = formatTime(lastWatched?.positionMs ?: 0L)
             val label = when {
                 resumeIndex >= 0 && episodes.size > 1 ->
-                    "▶   继续观看 · 第 ${resumeIndex + 1} 集 · $watchedAt"
+                    host.getString(R.string.resume_episode, resumeIndex + 1, watchedAt)
 
-                resumeIndex >= 0 -> "▶   继续观看 · $watchedAt"
-                episodes.size == 1 -> "▶   播放"
-                else -> "▶   从第 1 集播放"
+                resumeIndex >= 0 -> host.getString(R.string.resume_watch, watchedAt)
+                episodes.size == 1 -> host.getString(R.string.play)
+                else -> host.getString(R.string.play_from_first)
             }
             val playBtn = button(label, primary = true) {
                 playFromList(episodes, resumeIndex.coerceAtLeast(0), title, coverUrl)
@@ -344,14 +348,14 @@ class HomeFeed(private val host: MainActivity) {
             actionRow.addView(playBtn)
             // 有进度时给一个「从头开始」的出口，否则用户只能续播，没法重看
             if (resumeIndex >= 0) {
-                actionRow.addView(button("从头播放") {
+                actionRow.addView(button(host.getString(R.string.play_from_start)) {
                     playFromList(episodes, 0, title, coverUrl, fromStart = true)
                 })
             }
         }
 
         if (desc.length > 90) {
-            actionRow.addView(button("简介") { showDescDialog(title, desc) })
+            actionRow.addView(button(host.getString(R.string.description)) { showDescDialog(title, desc) })
         }
         if (actionRow.isNotEmpty()) col.addView(hScroll(actionRow))
 
@@ -367,7 +371,7 @@ class HomeFeed(private val host: MainActivity) {
                 setPadding(0, dp(10), 0, 0)
             }
             sourceRow.addView(TextView(this).apply {
-                text = "来源"
+                text = host.getString(R.string.source_label)
                 textSize = 13f
                 setTextColor(Ui.TEXT_FAINT)
                 setPadding(0, 0, dp(12), 0)
@@ -376,7 +380,7 @@ class HomeFeed(private val host: MainActivity) {
                 val current = alt.sourceUrl == item.sourceUrl
                 sourceRow.addView(
                     chip(
-                        (if (current) "● " else "") + alt.sourceName.ifEmpty { "来源" },
+                        (if (current) "● " else "") + alt.sourceName.ifEmpty { host.getString(R.string.source_label) },
                         active = current,
                     ) {
                         if (!current) openDetail(alt)
@@ -389,8 +393,8 @@ class HomeFeed(private val host: MainActivity) {
         if (episodes.isEmpty()) {
             col.addView(TextView(this).apply {
                 text = when (detailState) {
-                    "loading" -> "正在获取选集…"
-                    "error" -> "获取失败：$detailError"
+                    "loading" -> host.getString(R.string.loading_episodes)
+                    "error" -> host.getString(R.string.episodes_load_failed, detailError)
                     else -> ""
                 }
                 textSize = 15f
@@ -398,7 +402,7 @@ class HomeFeed(private val host: MainActivity) {
                 setPadding(0, dp(18), 0, 0)
             })
             if (detailState == "error") {
-                val retry = button("重试", primary = true) { openDetail(item) }
+                val retry = button(host.getString(R.string.retry), primary = true) { openDetail(item) }
                 col.addView(
                     retry, LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
@@ -415,8 +419,8 @@ class HomeFeed(private val host: MainActivity) {
         }
 
         col.addView(sectionLabel(buildString {
-            append("选集  ·  共 ${episodes.size} 集")
-            if (watchedCount > 0) append("  ·  已看 $watchedCount")
+            append(host.getString(R.string.episodes_label, episodes.size))
+            if (watchedCount > 0) append(host.getString(R.string.watched_count, watchedCount))
         }))
 
         val epGrid = newGrid().apply {
@@ -446,7 +450,7 @@ class HomeFeed(private val host: MainActivity) {
                 // 只写序号：8 列时「第 12 集」太宽，标题里已经写明这是选集
                 val tv = box.getChildAt(0) as TextView
                 val watched = prefs.progressOf(episodes[position]) > 0
-                tv.text = "${position + 1}"
+                tv.text = host.getString(R.string.episode_number, position + 1)
                 tv.setTextColor(if (watched) Ui.TEXT_FAINT else TEXT_COLOR)
                 tv.background = Ui.bg(
                     host,
@@ -491,7 +495,7 @@ class HomeFeed(private val host: MainActivity) {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setView(box)
-            .setPositiveButton("关闭", null)
+            .setPositiveButton(host.getString(R.string.close), null)
             .show()
     }
 
@@ -620,31 +624,31 @@ class HomeFeed(private val host: MainActivity) {
                 toolsDividerAdded = true
             }
             when (id) {
-                "movie" -> bar.addView(navTab("电影", mediaType == "movie") {
-                    switchCategory("movie", "热门")
+                "movie" -> bar.addView(navTab(host.getString(R.string.movie), mediaType == "movie") {
+                    switchCategory("movie", host.getString(R.string.hot))
                 })
 
-                "tv" -> bar.addView(navTab("剧集", mediaType == "tv") {
-                    switchCategory("tv", "热门")
+                "tv" -> bar.addView(navTab(host.getString(R.string.tv), mediaType == "tv") {
+                    switchCategory("tv", host.getString(R.string.hot))
                 })
 
-                "anime" -> bar.addView(navTab("动漫", mediaType == "anime") {
-                    switchCategory("anime", "动漫")
+                "anime" -> bar.addView(navTab(host.getString(R.string.anime), mediaType == "anime") {
+                    switchCategory("anime", host.getString(R.string.anime))
                 })
 
-                "show" -> bar.addView(navTab("综艺", mediaType == "show") {
-                    switchCategory("show", "综艺")
+                "show" -> bar.addView(navTab(host.getString(R.string.show), mediaType == "show") {
+                    switchCategory("show", host.getString(R.string.show))
                 })
 
-                "search" -> bar.addView(button("搜索") { showHome() })
-                "live" -> bar.addView(button("直播") {
+                "search" -> bar.addView(button(host.getString(R.string.search)) { showHome() })
+                "live" -> bar.addView(button(host.getString(R.string.live)) {
                     liveChannels = emptyList()
                     showLive()
                 })
 
-                "history" -> bar.addView(button("继续") { showHistoryCards() })
-                "sources" -> bar.addView(button("片源") { showSources() })
-                "setup" -> bar.addView(button("设置") { showSetup() })
+                "history" -> bar.addView(button(host.getString(R.string.resume)) { showHistoryCards() })
+                "sources" -> bar.addView(button(host.getString(R.string.source)) { showSources() })
+                "setup" -> bar.addView(button(host.getString(R.string.settings)) { showSetup() })
             }
         }
         col.addView(hScroll(bar))
@@ -652,12 +656,12 @@ class HomeFeed(private val host: MainActivity) {
 
         // 只保留「这一屏是什么」，去掉原来的「第 N 批 / 共 M 条」——那是调试信息
         val sectionName = when (mediaType) {
-            "show" -> "豆瓣 · 综艺"
-            "anime" -> "豆瓣 · 动漫"
-            "tv" -> "豆瓣 · $recommendTag · 剧集"
-            else -> "豆瓣 · $recommendTag · 电影"
+            "show" -> host.getString(R.string.douban_show)
+            "anime" -> host.getString(R.string.douban_anime)
+            "tv" -> host.getString(R.string.douban_tv, recommendTag)
+            else -> host.getString(R.string.douban_movie, recommendTag)
         }
-        col.addView(sectionLabel("$sectionName  ·  ${recommendItems.size} 部"))
+        col.addView(sectionLabel(host.getString(R.string.section_count, sectionName, recommendItems.size)))
 
         val grid = posterGrid(6).apply { setPadding(0, dp(8), 0, 0) }
         grid.adapter = recommendAdapter()
@@ -736,16 +740,16 @@ class HomeFeed(private val host: MainActivity) {
         if (more && (isLoadingMore || noMoreRecommend)) return
         isLoadingMore = true
         val page = if (more) recommendPage + 1 else 0
-        runApi(if (more) "加载更多…" else "正在加载推荐…", {
+        runApi(if (more) host.getString(R.string.loading_more) else host.getString(R.string.loading_recommend), {
             api.douban(mediaType, recommendTag, page * 48, 48)
         }, { items ->
             isLoadingMore = false
             if (items.isEmpty()) {
                 if (more) {
                     noMoreRecommend = true
-                    toast("已经到底了")
+                    toast(host.getString(R.string.no_more))
                 } else {
-                    toast("没取到推荐，直接用搜索吧")
+                    toast(host.getString(R.string.recommend_fallback))
                     showHome()
                 }
             } else {

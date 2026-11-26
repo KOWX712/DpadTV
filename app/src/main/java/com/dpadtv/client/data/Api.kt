@@ -1,5 +1,8 @@
 package com.dpadtv.client.data
 
+import android.content.Context
+import com.dpadtv.client.R
+
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -96,7 +99,7 @@ data class Channel(val name: String, val url: String, val group: String, val log
 
 class HttpError(val status: Int, val body: String) : Exception("HTTP $status")
 
-class Api(baseUrl: String) {
+class Api(baseUrl: String, private val context: Context) {
 
     val baseUrl: String = baseUrl.trimEnd('/')
     private var cookie: String? = null
@@ -476,7 +479,7 @@ class Api(baseUrl: String) {
                 Channel(
                     name = o.optString("name", ""),
                     url = url,
-                    group = o.optString("group", "其他"),
+                    group = o.optString("group", context.getString(R.string.other)),
                     logo = o.optString("logo", ""),
                 )
             }

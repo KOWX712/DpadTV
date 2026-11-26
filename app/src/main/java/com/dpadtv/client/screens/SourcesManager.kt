@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
 import com.dpadtv.client.MainActivity
+import com.dpadtv.client.R
 import com.dpadtv.client.data.SourceConfig
 import com.dpadtv.client.ui.ACCENT
 import com.dpadtv.client.ui.INK
@@ -104,7 +105,7 @@ class SourcesManager(private val host: MainActivity) {
         val col = screen(padH = 40, padV = 20)
         // 返回目标取决于从哪进来的：设置页进来回设置，首页进来回首页
         val top = topBar(
-            "片源管理",
+            host.getString(R.string.source_management),
             back = { if (sourcesOrigin == "setup") showSetup() else showRecommend() },
             tail = sourcesTailText(),
         )
@@ -115,11 +116,11 @@ class SourcesManager(private val host: MainActivity) {
         // 只保留两个高频动作（添加 / 全部测试）；「全部启用 / 停用 / 清空」这类批量操作
         // 平时不用、误按代价大，收进「更多」菜单，避免顶部又变回一排等权按钮
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button("添加片源", primary = true) { showAddSource() })
-        bar.addView(button("全部测试") { runAllSourceTests() })
-        bar.addView(button("更多") { sourceBulkActions() })
+        bar.addView(button(host.getString(R.string.add_source), primary = true) { showAddSource() })
+        bar.addView(button(host.getString(R.string.test_all)) { runAllSourceTests() })
+        bar.addView(button(host.getString(R.string.more)) { sourceBulkActions() })
         col.addView(hScroll(bar))
-        col.addView(hintText("OK 打开操作菜单 · 长按直接启用 / 停用"))
+        col.addView(hintText(host.getString(R.string.sources_hint)))
 
         if (sources.isEmpty()) {
             col.addView(emptySourcesCard())
@@ -156,8 +157,8 @@ class SourcesManager(private val host: MainActivity) {
                     list[position] = list[position].copy(enabled = !list[position].enabled)
                     prefs.saveSources(list)
                     toast(
-                        if (list[position].enabled) "已启用「${list[position].name}」"
-                        else "已停用「${list[position].name}」",
+                        if (list[position].enabled) host.getString(R.string.source_enabled, list[position].name)
+                        else host.getString(R.string.source_disabled, list[position].name),
                     )
                     // 重建后把焦点还回这一行，否则焦点会跳到顶部「返回」，
                     // 想连续启用/停用几个源就得每按一次重新往下摸一遍
@@ -178,7 +179,11 @@ class SourcesManager(private val host: MainActivity) {
         // 直播源是另一套数据（M3U 订阅），原先混在片源列表末尾，容易被当成「第 N 个片源」，
         // 而且片源一多就被挤到屏幕外。独立成一行，位置固定、语义也清楚。
         col.addView(card().apply {
-            addView(settingRow("直播源", "${prefs.liveUrls().size} 个订阅") { showLive() })
+            addView(
+                settingRow(
+                    host.getString(R.string.live_source),
+                    host.getString(R.string.live_subscriptions, prefs.liveUrls().size)
+                ) { showLive() })
         })
 
         val focusRow = pendingSourceFocus
@@ -211,7 +216,7 @@ class SourcesManager(private val host: MainActivity) {
             background = Ui.bg(host, Ui.SURFACE, Ui.R_CARD, 0, 1, Ui.STROKE)
         }
         row.addView(TextView(this).apply {
-            text = "%02d".format(index + 1)
+            text = host.getString(R.string.index_number, index + 1)
             textSize = 13f
             setTextColor(Ui.TEXT_FAINT)
             setPadding(0, 0, dp(14), 0)
@@ -241,11 +246,11 @@ class SourcesManager(private val host: MainActivity) {
 
         val r = prefs.sourceTest(s.url)
         val label = when {
-            testingUrls.contains(s.url) -> "测试中…"
-            !s.enabled -> "已停用"
-            r == null -> "未测试"
-            r.first -> "可用"
-            else -> "不可用"
+            testingUrls.contains(s.url) -> host.getString(R.string.testing)
+            !s.enabled -> host.getString(R.string.disabled)
+            r == null -> host.getString(R.string.untested)
+            r.first -> host.getString(R.string.available)
+            else -> host.getString(R.string.unavailable)
         }
         val color = when {
             testingUrls.contains(s.url) -> ACCENT
@@ -276,12 +281,12 @@ class SourcesManager(private val host: MainActivity) {
         card().apply {
             setPadding(dp(24), dp(20), dp(24), dp(20))
             addView(TextView(host).apply {
-                text = "还没有片源"
+                text = host.getString(R.string.no_sources)
                 setTextColor(TEXT_COLOR)
                 textSize = 19f
             })
             addView(TextView(host).apply {
-                text = "片源就是提供影片数据的采集站。"
+                text = host.getString(R.string.sources_explanation)
                 setTextColor(Ui.TEXT_DIM)
                 textSize = 14f
                 setLineSpacing(dp(4).toFloat(), 1f)
@@ -294,21 +299,21 @@ class SourcesManager(private val host: MainActivity) {
     private fun sourceBulkActions(): Unit = host.run {
         val onlyAvail = prefs.searchOnlyAvailable
         val actions = arrayOf(
-            if (onlyAvail) "搜索仅用可用源（当前：开）" else "搜索仅用可用源（当前：关）",
-            "全部启用",
-            "全部停用",
-            "从服务器配置同步",
-            "删除全部片源",
+            if (onlyAvail) host.getString(R.string.only_available_on) else host.getString(R.string.only_available_off),
+            host.getString(R.string.enable_all),
+            host.getString(R.string.disable_all),
+            host.getString(R.string.sync_from_server),
+            host.getString(R.string.delete_all_sources),
         )
         AlertDialog.Builder(this)
-            .setTitle("片源批量操作")
+            .setTitle(host.getString(R.string.bulk_actions))
             .setItems(actions) { _, which ->
                 when (which) {
                     0 -> {
                         prefs.searchOnlyAvailable = !onlyAvail
                         toast(
-                            if (onlyAvail) "已关闭：搜索时用全部启用的源"
-                            else "已开启：搜索时只用「测试可用且有结果」的源",
+                            if (onlyAvail) host.getString(R.string.only_available_disabled_notice)
+                            else host.getString(R.string.only_available_enabled_notice),
                         )
                         // 重建以刷新顶部的 共/启用/可用 统计
                         showSources()
@@ -317,12 +322,12 @@ class SourcesManager(private val host: MainActivity) {
                     1, 2 -> {
                         val list = prefs.sources()
                         if (list.isEmpty()) {
-                            toast("还没有片源")
+                            toast(host.getString(R.string.no_sources))
                             return@setItems
                         }
                         val on = which == 1
                         prefs.saveSources(list.map { it.copy(enabled = on) })
-                        toast(if (on) "已启用全部 ${list.size} 个" else "已停用全部 ${list.size} 个")
+                        toast(if (on) host.getString(R.string.enabled_all, list.size) else host.getString(R.string.disabled_all, list.size))
                         showSources()
                     }
 
@@ -330,7 +335,7 @@ class SourcesManager(private val host: MainActivity) {
                     4 -> confirmDeleteAllSources()
                 }
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
@@ -351,18 +356,18 @@ class SourcesManager(private val host: MainActivity) {
     private fun confirmDeleteAllSources(): Unit = host.run {
         val n = prefs.sources().size
         if (n == 0) {
-            toast("还没有片源")
+            toast(host.getString(R.string.no_sources))
             return@run
         }
         AlertDialog.Builder(this)
-            .setTitle("删除全部 $n 个片源？")
-            .setMessage("只清空本机列表，服务器上的配置不受影响，之后可以重新同步。")
-            .setPositiveButton("删除") { _, _ ->
+            .setTitle(host.getString(R.string.confirm_delete_all, n))
+            .setMessage(host.getString(R.string.delete_all_msg))
+            .setPositiveButton(host.getString(R.string.delete)) { _, _ ->
                 prefs.saveSources(emptyList())
-                toast("已清空片源")
+                toast(host.getString(R.string.sources_cleared))
                 showSources()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
@@ -377,10 +382,10 @@ class SourcesManager(private val host: MainActivity) {
     private fun runAllSourceTests(): Unit = host.run {
         val list = prefs.sources().filter { it.enabled }
         if (list.isEmpty()) {
-            toast("没有启用的片源")
+            toast(host.getString(R.string.no_enabled_sources_short))
             return@run
         }
-        toast("正在测试 ${list.size} 个片源…")
+        toast(host.getString(R.string.testing_sources, list.size))
         testingUrls.clear()
         list.forEach { testingUrls.add(it.url) }
         refreshSourceRows()
@@ -400,7 +405,7 @@ class SourcesManager(private val host: MainActivity) {
             testingUrls.clear()
             withContext(kotlinx.coroutines.Dispatchers.Main) {
                 refreshSourceRows()
-                toast(if (failed > 0) "测试完成：$failed 个不可用" else "测试完成：全部可用")
+                toast(if (failed > 0) host.getString(R.string.test_done_failed, failed) else host.getString(R.string.test_done_ok))
             }
         }
     }
@@ -419,25 +424,25 @@ class SourcesManager(private val host: MainActivity) {
     /** 片源页顶栏统计：总数 / 启用数 / 真实可用数（+ 开关状态） */
     private fun sourcesTailText(): String = host.run {
         val sources = prefs.sources()
-        if (sources.isEmpty()) return@run "还没有片源"
+        if (sources.isEmpty()) return@run host.getString(R.string.no_sources)
         val enabled = sources.count { it.enabled }
         val usable = sources.count { isUsableSource(it) }
         return@run buildString {
-            append("共 ${sources.size} · 启用 $enabled · 可用 $usable")
-            if (prefs.searchOnlyAvailable) append(" · 搜索仅用可用")
+            append(host.getString(R.string.sources_tail, sources.size, enabled, usable))
+            if (prefs.searchOnlyAvailable) append(host.getString(R.string.only_available_tail))
         }
     }
 
     private fun sourceActions(index: Int): Unit = host.run {
         val s = prefs.sources().getOrNull(index) ?: return@run
         val actions = arrayOf(
-            if (s.enabled) "停用（搜索时跳过）" else "启用",
-            "编辑名称",
-            "编辑地址",
-            "上移",
-            "下移",
-            "测试连通性",
-            "删除",
+            if (s.enabled) host.getString(R.string.disable_skip) else host.getString(R.string.enable),
+            host.getString(R.string.edit_name),
+            host.getString(R.string.edit_url),
+            host.getString(R.string.move_up),
+            host.getString(R.string.move_down),
+            host.getString(R.string.test_connection),
+            host.getString(R.string.delete),
         )
         AlertDialog.Builder(this)
             .setTitle(s.name)
@@ -459,7 +464,7 @@ class SourcesManager(private val host: MainActivity) {
                     5 -> testSource(cur[index])
                     6 -> {
                         prefs.saveSources(cur.filterIndexed { i, _ -> i != index })
-                        toast("已删除")
+                        toast(host.getString(R.string.deleted))
                         // 删除后焦点落到原位置（删的是最后一个就落到新的最后一行）
                         pendingSourceFocus = index.coerceAtMost(cur.size - 2).coerceAtLeast(0)
                         showSources()
@@ -472,7 +477,7 @@ class SourcesManager(private val host: MainActivity) {
     private fun swapSources(a: Int, b: Int): Unit = host.run {
         val list = prefs.sources()
         if (a !in list.indices || b !in list.indices) {
-            toast("已经到边了")
+            toast(host.getString(R.string.at_edge))
             return@run
         }
         val tmp = list[a]
@@ -487,7 +492,7 @@ class SourcesManager(private val host: MainActivity) {
     private fun editSourceField(index: Int, name: Boolean): Unit = host.run {
         val item = prefs.sources().getOrNull(index) ?: return@run
         val input = field(
-            if (name) "名称" else "https://…/api.php/provide/vod",
+            if (name) host.getString(R.string.name) else host.getString(R.string.edit_source_url_hint),
             if (name) item.name else item.url,
         )
         val box = LinearLayout(this).apply {
@@ -496,9 +501,9 @@ class SourcesManager(private val host: MainActivity) {
         }
         box.addView(input)
         AlertDialog.Builder(this)
-            .setTitle(if (name) "片源名称" else "采集站地址")
+            .setTitle(if (name) host.getString(R.string.source_name) else host.getString(R.string.source_address))
             .setView(box)
-            .setPositiveButton("保存") { _, _ ->
+            .setPositiveButton(host.getString(R.string.save)) { _, _ ->
                 val v = input.text.toString().trim()
                 if (v.isNotEmpty()) {
                     val list = prefs.sources()
@@ -511,15 +516,15 @@ class SourcesManager(private val host: MainActivity) {
                     showSources()
                 }
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(host.getString(R.string.cancel), null)
             .show()
     }
 
     internal fun testSource(s: SourceConfig): Unit = host.run {
-        runApi("正在测试「${s.name}」…", { api.testSource(s.url) }, { r ->
+        runApi(host.getString(R.string.testing_source, s.name), { api.testSource(s.url) }, { r ->
             toast(
-                if (r.first) "「${s.name}」可用"
-                else "「${s.name}」不可用（HTTP ${r.second}）",
+                if (r.first) host.getString(R.string.source_available, s.name)
+                else host.getString(R.string.source_unavailable, s.name, r.second),
             )
         })
     }
@@ -554,10 +559,10 @@ class SourcesManager(private val host: MainActivity) {
         val badge = serverSyncBadge ?: return@run
         val usable = serverSourceState == "ready"
         badge.text = when (serverSourceState) {
-            "ready" -> "最省事"
-            "empty" -> "服务器未配置源"
-            "error" -> "检测失败"
-            else -> "检测中…"
+            "ready" -> host.getString(R.string.easiest)
+            "empty" -> host.getString(R.string.server_no_source_configured)
+            "error" -> host.getString(R.string.detect_failed)
+            else -> host.getString(R.string.detecting)
         }
         // 不可用时角标也跟着走灰底，否则亮蓝色标签贴在暗行上会更刺眼
         if (usable) {
@@ -581,30 +586,43 @@ class SourcesManager(private val host: MainActivity) {
         // 手机扫一下就能把订阅文件传上电视。服务端同步退到第二，它只适用于服务端确实
         // 配过 DEFAULT_SOURCES 的人，大部分人第一次进来这里其实是空的。
         val options = listOf(
-            AddOption("扫码添加", "手机扫码后在网页里选文件或粘贴", badge = "推荐") { showQrAdd() },
-            AddOption("从服务器配置同步", "读取服务端 DEFAULT_SOURCES / 订阅链接", badge = "最省事", key = "server") {
+            AddOption(
+                host.getString(R.string.qr_add),
+                host.getString(R.string.qr_add_desc),
+                badge = host.getString(R.string.recommended)
+            ) { showQrAdd() },
+            AddOption(
+                host.getString(R.string.sync_from_server),
+                host.getString(R.string.server_sync_desc),
+                badge = host.getString(R.string.easiest),
+                key = "server"
+            ) {
                 importServerConfig()
             },
-            AddOption("粘贴文本", "从电脑复制 sources.json 内容，粘到这里") {
-                inputPage("粘贴 sources.json", "把 sources.json 全文粘到这里", multiline = true) { v ->
-                    if (v.isEmpty()) toast("内容为空") else importText(v)
+            AddOption(host.getString(R.string.paste_text), host.getString(R.string.paste_text_desc)) {
+                inputPage(
+                    host.getString(R.string.paste_sources_json_title),
+                    host.getString(R.string.paste_sources_json_hint),
+                    multiline = true
+                ) { v ->
+                    if (v.isEmpty()) toast(host.getString(R.string.empty_content)) else importText(v)
                 }
             },
-            AddOption("从设备文件选择", "读取 U 盘 / 下载目录里的 .json / .m3u") { pickJsonFile() },
-            AddOption("从网址导入", "sources.json、订阅链接或 M3U") {
-                inputPage("从网址导入", "https://example.com/sources.json") { u ->
+            AddOption(host.getString(R.string.pick_file), host.getString(R.string.pick_file_desc)) { pickJsonFile() },
+            AddOption(host.getString(R.string.import_from_url), host.getString(R.string.import_url_desc)) {
+                inputPage(host.getString(R.string.import_from_url), host.getString(R.string.import_url_hint)) { u ->
                     if (u.isEmpty()) {
-                        toast("请填地址")
+                        toast(host.getString(R.string.enter_url))
                     } else {
                         // 先让服务端代拉并解析：订阅地址（返回源列表 JSON）走这条路最稳，
                         // 电视自己拉 gist / GitHub 经常连不上。拉不动再退回本地下载原文解析。
-                        runApi("下载中…", {
+                        runApi(host.getString(R.string.downloading), {
                             val parsed = runCatching { api.importSourceList(u) }.getOrDefault(emptyList())
                             parsed to (if (parsed.isEmpty()) api.fetchText(u) else "")
                         }, { (parsed, raw) ->
                             if (parsed.isNotEmpty()) {
                                 val added = prefs.addSources(parsed)
-                                toast("导入 ${parsed.size} 个片源（新增 $added）")
+                                toast(host.getString(R.string.imported_sources, parsed.size, added))
                                 showSources()
                             } else {
                                 importText(raw)
@@ -613,15 +631,15 @@ class SourcesManager(private val host: MainActivity) {
                     }
                 }
             },
-            AddOption("手动添加采集站", "只添加一个 CMS 接口地址") { showManualAdd() },
+            AddOption(host.getString(R.string.manual_add_source), host.getString(R.string.manual_add_desc)) { showManualAdd() },
         )
 
         serverSyncRow = null
         serverSyncBadge = null
 
         val col = screen(padH = 48, padV = 22)
-        col.addView(topBar("添加片源", back = { showSources() }))
-        col.addView(hintText("越靠上越省事 · 导入按地址去重追加，重复导入不会产生重复项"))
+        col.addView(topBar(host.getString(R.string.add_source), back = { showSources() }))
+        col.addView(hintText(host.getString(R.string.add_source_hint)))
         // 先问一次服务端有没有配默认片源，结果回来只刷新那一行，不重建页面
         detectServerSources()
 
@@ -707,9 +725,9 @@ class SourcesManager(private val host: MainActivity) {
             if (opt.key == "server" && serverSourceState != "ready") {
                 toast(
                     when (serverSourceState) {
-                        null -> "正在检测服务器配置…"
-                        "error" -> "连不上服务器，用扫码或手动添加吧"
-                        else -> "服务器上没有配置默认片源，用扫码或手动添加吧"
+                        null -> host.getString(R.string.detecting_server_config)
+                        "error" -> host.getString(R.string.server_unreachable)
+                        else -> host.getString(R.string.server_no_default_sources)
                     },
                 )
                 return@setOnItemClickListener
@@ -732,31 +750,31 @@ class SourcesManager(private val host: MainActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(48), dp(22), dp(48), dp(18))
         }
-        col.addView(topBar("手动添加采集站", back = { showAddSource() }))
-        col.addView(hintText("地址形如 https://xxx/api.php/provide/vod（只支持 Apple CMS JSON 接口）"))
-        col.addView(sectionLabel("名称"))
-        val nameField = field("可留空，自动取域名")
+        col.addView(topBar(host.getString(R.string.manual_add_source), back = { showAddSource() }))
+        col.addView(hintText(host.getString(R.string.manual_url_hint)))
+        col.addView(sectionLabel(host.getString(R.string.name)))
+        val nameField = field(host.getString(R.string.name_auto_hint))
         col.addView(nameField)
-        col.addView(sectionLabel("采集站地址"))
-        val urlField = field("https://xxx/api.php/provide/vod")
+        col.addView(sectionLabel(host.getString(R.string.source_address)))
+        val urlField = field(host.getString(R.string.manual_url_hint_2))
         col.addView(urlField)
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button("保存", primary = true) {
+        bar.addView(button(host.getString(R.string.save), primary = true) {
             val url = urlField.text.toString().trim().trimEnd('/')
             when {
                 url.isEmpty() -> {
-                    toast("地址不能为空")
+                    toast(host.getString(R.string.url_empty))
                     urlField.requestFocus()
                 }
                 // 少了协议头服务端会直接 400，用户看到的只是「添加成功但搜不到」，
                 // 不如在保存前拦住
                 !url.startsWith("http://") && !url.startsWith("https://") -> {
-                    toast("地址要以 http:// 或 https:// 开头")
+                    toast(host.getString(R.string.url_scheme))
                     urlField.requestFocus()
                 }
 
                 prefs.sources().any { it.url.trimEnd('/') == url } -> {
-                    toast("这个地址已经在列表里了")
+                    toast(host.getString(R.string.url_duplicate))
                 }
 
                 else -> {
@@ -764,7 +782,7 @@ class SourcesManager(private val host: MainActivity) {
                         url.substringAfter("//").substringBefore('/')
                     }
                     prefs.addSources(listOf(SourceConfig(name = name, url = url)))
-                    toast("已添加「$name」")
+                    toast(host.getString(R.string.source_added, name))
                     showSources()
                 }
             }
