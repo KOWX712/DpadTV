@@ -321,10 +321,8 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton(getString(R.string.exit)) { _, _ -> finish() }
             .setNegativeButton(getString(R.string.cancel), null)
             .create()
-        // 默认焦点给「取消」：这个弹窗存在的意义就是防误触，
-        // 默认停在「退出」上，误触者再按一下 OK 就真退了
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
         }
         dialog.show()
     }
