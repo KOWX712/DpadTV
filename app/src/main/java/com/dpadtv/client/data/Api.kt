@@ -131,12 +131,16 @@ class Api(baseUrl: String, private val context: Context) {
             throw HttpError(code, err)
         }
         val text = conn.inputStream.bufferedReader().use { it.readText() }
-        // 抓 Set-Cookie（LibreTV 只发一条 ltv_session）
+        captureCookie(conn)
+        return text
+    }
+
+    /** 抓 Set-Cookie（LibreTV 只发一条 ltv_session），普通与流式请求共用 */
+    private fun captureCookie(conn: HttpURLConnection) {
         conn.headerFields.entries
             .firstOrNull { it.key.equals("Set-Cookie", ignoreCase = true) }
             ?.value?.firstOrNull()
             ?.let { raw -> cookie = raw.substringBefore(';') }
-        return text
     }
 
     fun status(): AppStatus {
@@ -242,6 +246,69 @@ class Api(baseUrl: String, private val context: Context) {
             actor = vi.optString("actor", ""),
         )
         return Detail(urls, info)
+    }
+
+    /**
+     * 批量画质探测（NDJSON 流）。服务端 POST /api/quality?stream=1，
+     * 逐条回调 {sourceKey, vodId, height?, error?}：height 缺失代表「测不出」而非失败。
+     *
+     * 原生端没有网页版的 source.key，用搜索结果里的 sourceUrl 作为 key；
+     * 服务端校验只要求 source.key / source.url / id 都是字符串。
+     */
+    fun qualityProbe(items: List<QualityProbeItem>, onResult: (QualityProbeResult) -> Unit) {
+        val payload = JSONObject().put("items", JSONArray().apply {
+            items.forEach { item ->
+                put(JSONObject().apply {
+                    put("source", JSONObject().apply {
+                        put("key", item.sourceKey)
+                        put("name", item.sourceName)
+                        put("url", item.sourceUrl)
+                        if (item.sourceDetail.isNotEmpty()) put("detail", item.sourceDetail)
+                    })
+                    put("id", item.vodId)
+                })
+            }
+        })
+        val conn = open("/api/quality?stream=1").apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/x-ndjson")
+        }
+        try {
+            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val err = try {
+                    conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                } catch (_: Exception) {
+                    ""
+                }
+                throw HttpError(code, err)
+            }
+            captureCookie(conn)
+            conn.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                for (line in lines) {
+                    val text = line.trim()
+                    if (text.isEmpty()) continue
+                    try {
+                        val o = JSONObject(text)
+                        onResult(
+                            QualityProbeResult(
+                                sourceKey = o.optString("sourceKey"),
+                                vodId = o.optString("vodId"),
+                                height = if (o.isNull("height")) null else o.optInt("height"),
+                                error = o.optString("error").ifEmpty { null },
+                            )
+                        )
+                    } catch (_: Exception) {
+                        // 坏行跳过，不影响同批其余结果
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     /** 首页推荐。字段名在服务端可能是 list/subjects、cover/pic/img，这里做容错。 */

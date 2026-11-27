@@ -149,6 +149,15 @@
     <string name="play_from_start">从头播放</string>
     <string name="description">简介</string>
     <string name="source_label">来源</string>
+    <string name="source_choice_current">● %1$s</string>
+    <string name="quality_probing">…</string>
+    <string name="quality_unknown">未知</string>
+    <string name="quality_not_found">未探到</string>
+    <string name="quality_retry_desc">画质未探到，点击重试</string>
+    <string name="quality_progress">画质探测中 %1$d/%2$d</string>
+    <string name="quality_known">画质已探到 %1$d/%2$d</string>
+    <string name="quality_best">最高 %1$s</string>
+    <string name="quality_none">源站未提供画质</string>
     <string name="loading_episodes">正在获取选集…</string>
     <string name="episodes_load_failed">获取失败：%1$s</string>
     <string name="episodes_label">选集  ·  共 %1$d 集</string>

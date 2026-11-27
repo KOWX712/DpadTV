@@ -10,7 +10,9 @@ import android.widget.BaseAdapter
 import androidx.core.content.ContextCompat
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
+import com.dpadtv.client.data.Quality
 import com.dpadtv.client.data.SearchItem
+import com.dpadtv.client.data.toQualityItems
 import com.dpadtv.client.databinding.DialogClearSearchHistoryBinding
 import com.dpadtv.client.databinding.DialogSourceFilterBinding
 import com.dpadtv.client.databinding.ItemPosterBinding
@@ -80,6 +82,17 @@ class SearchResults(private val host: MainActivity) {
             resultGroups.getOrNull(pos)?.let { openDetail(it.second.first()) }
         }
 
+        // 收起的卡片也给个结论：每组最多探前三个源，由全局队列限流，结果写回缓存供换源复用
+        val targets = resultGroups.flatMap { it.second.take(3) }.toQualityItems(prefs)
+        qualityProbe.prime(targets)
+        qualityProbe.probe(targets)
+        val onQuality = { if (currentScreen == "results") binding.resultsGrid.invalidateViews() }
+        qualityProbe.addListener(onQuality)
+        binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) = qualityProbe.removeListener(onQuality)
+        })
+
         setScreen(binding.root)
         binding.resultsGrid.requestFocus()
     }
@@ -129,8 +142,15 @@ class SearchResults(private val host: MainActivity) {
             val items = group.second
             val first = items.first()
             val srcs = items.map { it.sourceName }.distinct()
-            // 角标显示「几个来源找得到」，比把来源名塞进标题更省空间
-            val meta = if (srcs.size > 1) host.getString(R.string.source_count, srcs.size) else srcs.firstOrNull().orEmpty()
+            // 角标显示「几个来源找得到」，比把来源名塞进标题更省空间；
+            // 探到画质时顺手带出最高档（与网页版收起态卡片一致）
+            val best = Quality.summarize(
+                items.map { host.qualityProbe.entry(Quality.key(it.sourceUrl, it.vodId)) }
+            ).best
+            val meta = buildString {
+                append(if (srcs.size > 1) host.getString(R.string.source_count, srcs.size) else srcs.firstOrNull().orEmpty())
+                if (!best.isNullOrEmpty()) append(" · ").append(best)
+            }
             binding.posterTitle.text = title
             binding.posterMeta.text = meta
             binding.posterMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE

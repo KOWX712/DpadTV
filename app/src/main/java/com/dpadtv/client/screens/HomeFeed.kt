@@ -22,8 +22,11 @@ import com.dpadtv.client.R
 import com.dpadtv.client.data.Detail
 import com.dpadtv.client.data.DoubanItem
 import com.dpadtv.client.data.HomeBar
+import com.dpadtv.client.data.Quality
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.data.SourceConfig
+import com.dpadtv.client.data.toQualityItem
+import com.dpadtv.client.data.toQualityItems
 import com.dpadtv.client.databinding.DialogDescBinding
 import com.dpadtv.client.databinding.DialogQrPopupBinding
 import com.dpadtv.client.databinding.ItemHomeButtonBinding
@@ -36,6 +39,7 @@ import com.dpadtv.client.databinding.ItemHomeEpisodeWatchedBinding
 import com.dpadtv.client.databinding.ItemHomeNavTabActiveBinding
 import com.dpadtv.client.databinding.ItemHomeNavTabBinding
 import com.dpadtv.client.databinding.ItemPosterBinding
+import com.dpadtv.client.databinding.ItemSourceChoiceBinding
 import com.dpadtv.client.databinding.ItemTextRowBinding
 import com.dpadtv.client.databinding.ScreenDetailBinding
 import com.dpadtv.client.databinding.ScreenHomeSearchBinding
@@ -330,6 +334,65 @@ class HomeFeed(private val host: MainActivity) {
         container.addView(chip)
     }
 
+    /**
+     * 画质徽章四态：探测中「…」/ 档位 / 未知 / 未探到。
+     * 「未探到」是可点击的独立焦点，点了只重试画质，不会误触整卡的换源。
+     */
+    private fun bindQualityBadge(badge: TextView, alt: SearchItem): Unit = host.run {
+        val key = Quality.key(alt.sourceUrl, alt.vodId)
+        val view = Quality.badge(qualityProbe.entry(key), qualityProbe.isLoading(key))
+        if (view == null) {
+            badge.visibility = View.GONE
+            badge.isFocusable = false
+            badge.isFocusableInTouchMode = false
+            badge.isClickable = false
+            badge.setOnClickListener(null)
+            return@run
+        }
+
+        badge.visibility = View.VISIBLE
+        badge.text = when (view.kind) {
+            Quality.Kind.LOADING -> getString(R.string.quality_probing)
+            Quality.Kind.VALUE -> view.label.orEmpty()
+            Quality.Kind.UNKNOWN -> getString(R.string.quality_unknown)
+            Quality.Kind.FAILED -> getString(R.string.quality_not_found)
+        }
+        val height = qualityProbe.entry(key)?.height ?: 0
+        when (view.kind) {
+            Quality.Kind.VALUE -> {
+                // 高画质给强调色；≤480P 退到 faint，让它在「源名 / 画质」里自然后置
+                if (height >= 1080) {
+                    badge.setBackgroundResource(R.drawable.bg_quality)
+                    badge.setTextColor(getColor(R.color.accent))
+                } else if (height in 1..479) {
+                    badge.setBackgroundResource(R.drawable.bg_quality_muted)
+                    badge.setTextColor(getColor(R.color.text_faint))
+                } else {
+                    badge.setBackgroundResource(R.drawable.bg_quality_muted)
+                    badge.setTextColor(getColor(R.color.text_dim))
+                }
+            }
+
+            Quality.Kind.FAILED -> {
+                badge.setBackgroundResource(R.drawable.bg_quality_muted)
+                badge.setTextColor(getColor(R.color.text_faint))
+            }
+
+            else -> {
+                badge.setBackgroundResource(R.drawable.bg_quality_muted)
+                badge.setTextColor(getColor(R.color.text_faint))
+            }
+        }
+        val retryable = view.kind == Quality.Kind.FAILED
+        badge.isFocusable = retryable
+        badge.isFocusableInTouchMode = retryable
+        badge.isClickable = retryable
+        badge.contentDescription = if (retryable) getString(R.string.quality_retry_desc) else null
+        badge.setOnClickListener(if (retryable) View.OnClickListener {
+            qualityProbe.retry(listOf(alt.toQualityItem(prefs)))
+        } else null)
+    }
+
     internal fun openDetail(item: SearchItem): Unit = host.run {
         openItem = item
         detailError = ""
@@ -477,7 +540,7 @@ class HomeFeed(private val host: MainActivity) {
             binding.detailActions.addView(descBtn)
         }
         binding.detailActionsScroll.visibility =
-            if (binding.detailActions.childCount > 0) View.VISIBLE else View.GONE
+            if (binding.detailActions.isNotEmpty()) View.VISIBLE else View.GONE
 
         // 换源单独一行：这是这个 App 的核心操作（一个源挂了立刻换下一个），
         // 混在操作行里会被挤到屏幕外，用户根本发现不了。
@@ -486,17 +549,59 @@ class HomeFeed(private val host: MainActivity) {
             .distinctBy { it.sourceUrl }
         if (alternatives.size > 1) {
             binding.detailSourceScroll.visibility = View.VISIBLE
-            alternatives.take(8).forEach { alt ->
+            val shown = alternatives.take(8)
+            val targets = shown.toQualityItems(prefs)
+            // 用户正是在这里比较来源：先读缓存，再补探画质（快与清楚一起看）
+            qualityProbe.prime(targets)
+            qualityProbe.probe(targets)
+
+            val badgeViews = LinkedHashMap<String, Pair<ItemSourceChoiceBinding, SearchItem>>()
+            shown.forEach { alt ->
+                val cb = ItemSourceChoiceBinding.inflate(layoutInflater, binding.detailSourceRow, false)
                 val current = alt.sourceUrl == item.sourceUrl
-                inflateChip(
-                    binding.detailSourceRow,
-                    (if (current) "● " else "") +
-                            alt.sourceName.ifEmpty { getString(R.string.source_label) },
-                    active = current,
-                ) {
-                    if (!current) openDetail(alt)
+                val sourceName = alt.sourceName.ifEmpty { getString(R.string.source_label) }
+                cb.sourceChoiceName.text = if (current) {
+                    getString(R.string.source_choice_current, sourceName)
+                } else {
+                    sourceName
+                }
+                if (current) {
+                    cb.root.setBackgroundResource(R.drawable.bg_nav_tab_active)
+                    cb.sourceChoiceName.setTextColor(getColor(R.color.ink))
+                    cb.root.isFocusable = false
+                    cb.root.isFocusableInTouchMode = false
+                } else {
+                    cb.root.setOnClickListener { this@HomeFeed.openDetail(alt) }
+                }
+                binding.detailSourceRow.addView(cb.root)
+                badgeViews[Quality.key(alt.sourceUrl, alt.vodId)] = cb to alt
+                bindQualityBadge(cb.sourceChoiceQuality, alt)
+            }
+
+            // 徽章异步更新：探测进度与最高档在表头给一个结论，不必逐行比对
+            fun refresh() {
+                badgeViews.values.forEach { (cb, alt) -> bindQualityBadge(cb.sourceChoiceQuality, alt) }
+                val s = qualityProbe.summarize(targets)
+                val probing = targets.any { qualityProbe.isLoading(Quality.key(it.sourceKey, it.vodId)) }
+                binding.detailSourceLabel.text = when {
+                    probing || s.total < targets.size -> getString(R.string.source_label) + " · " +
+                            getString(R.string.quality_progress, s.total, targets.size)
+
+                    s.best != null -> getString(R.string.source_label) + " · " +
+                            getString(R.string.quality_best, s.best)
+
+                    else -> getString(R.string.source_label) + " · " + getString(R.string.quality_none)
                 }
             }
+            refresh()
+            val listener: () -> Unit = { refresh() }
+            qualityProbe.addListener(listener)
+            binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    qualityProbe.removeListener(listener)
+                }
+            })
         }
 
         // 集数还没到（加载中 / 失败）：给状态和重试，不占选集网格的位置

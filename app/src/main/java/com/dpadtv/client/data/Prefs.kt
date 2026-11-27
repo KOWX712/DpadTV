@@ -87,6 +87,47 @@ class Prefs(ctx: Context) {
         sp.edit { putString("sources", arr.toString()) }
     }
 
+    /* ------------------------------------------------------------- 画质缓存 */
+
+    /**
+     * 画质探测结论：键为「源|影片」，值为高度 / 失败原因 / 时间戳。
+     * 与网页版 localStorage 里的 qualityMap 对应；过期由 [Quality.isFresh] 在读路径过滤。
+     */
+    fun qualities(): Map<String, QualityEntry> {
+        val text = sp.getString("quality_map", "{}") ?: "{}"
+        return try {
+            val root = JSONObject(text)
+            val out = LinkedHashMap<String, QualityEntry>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val o = root.optJSONObject(key) ?: continue
+                out[key] = QualityEntry(
+                    height = if (o.isNull("height")) null else o.optInt("height"),
+                    from = o.optString("from", "probe"),
+                    error = o.optString("error").ifEmpty { null },
+                    timestamp = o.optLong("timestamp", 0L),
+                )
+            }
+            out
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveQualities(entries: Map<String, QualityEntry>) {
+        val root = JSONObject()
+        for ((key, entry) in entries) {
+            root.put(key, JSONObject().apply {
+                if (entry.height != null) put("height", entry.height)
+                put("from", entry.from)
+                if (entry.error != null) put("error", entry.error)
+                put("timestamp", entry.timestamp)
+            })
+        }
+        sp.edit { putString("quality_map", root.toString()) }
+    }
+
     fun addSources(newOnes: List<SourceConfig>): Int {
         val current = sources()
         val urlSet = current.map { it.url }.toHashSet()

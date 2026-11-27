@@ -21,6 +21,7 @@ import com.dpadtv.client.data.Channel
 import com.dpadtv.client.data.Detail
 import com.dpadtv.client.data.HttpError
 import com.dpadtv.client.data.Prefs
+import com.dpadtv.client.data.QualityProbe
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.data.SourceConfig
 import com.dpadtv.client.databinding.ActivityMainBinding
@@ -63,6 +64,9 @@ class MainActivity : ComponentActivity() {
     internal lateinit var searchResults: SearchResults
     internal lateinit var liveTv: LiveTv
     internal lateinit var homeFeed: HomeFeed
+
+    /** 全局画质探测：详情页换源与搜索页卡片共用缓存与限流队列 */
+    internal lateinit var qualityProbe: QualityProbe
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal var job: Job? = null
 
@@ -118,6 +122,7 @@ class MainActivity : ComponentActivity() {
         searchResults = SearchResults(this)
         liveTv = LiveTv(this)
         homeFeed = HomeFeed(this)
+        qualityProbe = QualityProbe(api, prefs, scope)
         maybeCheckUpdate()
 
         binding = ActivityMainBinding.inflate(layoutInflater)

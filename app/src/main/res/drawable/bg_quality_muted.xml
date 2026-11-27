@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 未知 / 探测中 / 低画质：弱化，别抢源名的注意力 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/surface" />
+    <stroke android:width="1dp" android:color="@color/stroke" />
+    <corners android:radius="@dimen/r_badge" />
+</shape>

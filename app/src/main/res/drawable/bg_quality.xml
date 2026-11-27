@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 画质徽章：有档位（强调色），聚焦时描边加粗 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_hi" />
+            <stroke android:width="@dimen/focus_stroke" android:color="@color/accent" />
+            <corners android:radius="@dimen/r_badge" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_hi" />
+            <stroke android:width="1dp" android:color="@color/accent" />
+            <corners android:radius="@dimen/r_badge" />
+        </shape>
+    </item>
+</selector>
