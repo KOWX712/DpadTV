@@ -53,8 +53,9 @@
 - **继续观看**：本地观看历史（封面 + 进度），缺封面时自动按片名补齐
 - **电视主屏幕**：历史条目会发布成「继续观看」频道与系统 Watch Next 卡片，点卡片直接续播（无需先进 App）
 - **清理缓存**：图片 / 历史 / 搜索记录 / 播放进度 / 磁盘缓存，一次清完
-- **更新检测**：启动时检查 GitHub Releases（成功后半小时内不重复请求，失败 10 分钟后重试）
+- **更新检测**：启动时检查 Releases API（成功后半小时内不重复请求，失败 10 分钟后重试）
   - 有新版本时**首页右上角出现胶囊**，按 OK 查看更新说明与下载二维码
+  - 有 APK 附件时直接点「安装更新」下载并安装；没有附件时仍可扫码 / 用浏览器打开
   - 设置页页脚同时标红点，可在设置里关闭首页提示
   - 更新说明取自 Release 内容，无需打开浏览器
 
@@ -156,6 +157,17 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 dpadtv.defaultUrl=http://192.168.1.10:8899
 dpadtv.defaultPassword=your-password
 ```
+
+更新检测地址也可以整个替换（不只是仓库名）：指向任何返回同格式 JSON 的服务，
+`assets[].browser_download_url`（或顶层 `browser_download_url`）里带 `.apk` 的链接会被用来做应用内更新：
+
+```properties
+dpadtv.updateApiUrl=https://api.github.com/repos/AresCNZJ/DpadTV/releases/latest
+# 例如自建服务：
+# dpadtv.updateApiUrl=https://mirror.example.com/api/latest-release.json
+```
+
+不配置时默认使用上面这条 GitHub Releases 地址。
 
 发布包（页脚不带"测试版"字样）：
 

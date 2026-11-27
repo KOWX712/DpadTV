@@ -2,24 +2,26 @@ package com.dpadtv.client.util
 
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONObject
+import com.dpadtv.client.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 检查 GitHub Releases 的最新版本。
+ * 检查 Releases API 的最新版本（地址构建时注入，可用 local.properties 覆盖）。
  *
- * 只请求 `/releases/latest`（一次），拿 tag 名、更新说明和页面地址；
+ * 只请求一次，拿 tag 名、更新说明、页面地址和 APK 下载地址；
  * 失败（断网、被墙、限流、仓库没发 Release）静默返回 null，不影响使用。
  */
 object UpdateChecker {
 
-    private const val API = "https://api.github.com/repos/AresCNZJ/DpadTV/releases/latest"
+    /** 完整 API 地址由构建时注入：local.properties 的 dpadtv.updateApiUrl 可覆盖。 */
+    private const val API = BuildConfig.UPDATE_API_URL
 
     data class ReleaseInfo(
         val tag: String,
         val notes: String,
         val url: String,
+        val apkUrl: String?,
     )
 
     fun check(onResult: (ReleaseInfo?) -> Unit) {
@@ -32,15 +34,12 @@ object UpdateChecker {
                 conn.setRequestProperty("Accept", "application/vnd.github+json")
                 if (conn.responseCode == 200) {
                     val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                    val o = JSONObject(body)
-                    val tag = o.optString("tag_name", "")
-                    if (tag.isEmpty()) {
-                        null
-                    } else {
+                    UpdateReleaseParser.fromJson(body)?.let { release ->
                         ReleaseInfo(
-                            tag = tag,
-                            notes = o.optString("body", ""),
-                            url = o.optString("html_url", ""),
+                            tag = release.tag,
+                            notes = release.notes,
+                            url = release.url,
+                            apkUrl = release.apkUrl,
                         )
                     }
                 } else {

@@ -30,8 +30,8 @@ android {
         applicationId = "com.dpadtv.client"
         minSdk = 26
         targetSdk = 37
-        versionCode = 104
-        versionName = "1.3.1"
+        versionCode = localProps.getProperty("dpadtv.versionCode")?.takeIf { it.isNotBlank() }?.toIntOrNull() ?: 104
+        versionName = localProps.getProperty("dpadtv.versionName") ?.takeIf { it.isNotBlank() } ?: "1.3.1"
     }
 
     // release 签名从 local.properties 读（keystore 与密码都不入库）；
@@ -83,9 +83,15 @@ android {
         )
     }
 
+    // 更新检测地址：整个 API URL 都能从 local.properties 覆盖（便于指向自建服务/镜像），
+    val updateApiUrl = localProps.getProperty("dpadtv.updateApiUrl")
+        ?.takeIf { it.isNotBlank() }
+        ?: "https://api.github.com/repos/AresCNZJ/DpadTV/releases/latest"
+
     defaultConfig {
-        buildConfigField("String", "DEFAULT_URL", "\"${localProps.getProperty("dpadtv.defaultUrl") ?: ""}\"")
-        buildConfigField("String", "DEFAULT_PASSWORD", "\"${localProps.getProperty("dpadtv.defaultPassword") ?: ""}\"")
+        buildConfigField("String", "DEFAULT_URL", javaString(localProps.getProperty("dpadtv.defaultUrl") ?: ""))
+        buildConfigField("String", "DEFAULT_PASSWORD", javaString(localProps.getProperty("dpadtv.defaultPassword") ?: ""))
+        buildConfigField("String", "UPDATE_API_URL", javaString(updateApiUrl))
     }
 
     lint {

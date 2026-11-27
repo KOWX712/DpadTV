@@ -391,6 +391,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("latest_url", "") ?: ""
         set(v) = sp.edit { putString("latest_url", v) }
 
+    /** 最新版本的 APK 直链（Release assets 里的 browser_download_url），空表示只能走浏览器 */
+    var latestApkUrl: String
+        get() = sp.getString("latest_apk_url", "") ?: ""
+        set(v) = sp.edit { putString("latest_apk_url", v) }
+
     /** 远端最新 tag（空表示已是最新或还没检查过） */
     var latestTag: String
         get() = sp.getString("latest_tag", "") ?: ""
