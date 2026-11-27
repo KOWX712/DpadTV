@@ -80,12 +80,14 @@ class HistoryCards(private val host: MainActivity) {
         binding.historyGrid.setOnItemLongClickListener { _, _, pos, _ ->
             prefs.removeHistory(items2[pos].playUrl)
             toast(getString(R.string.history_deleted))
+            syncTvHome()
             showHistoryCards()
             true
         }
         binding.clearHistory.setOnClickListener {
             prefs.clearHistory()
             toast(getString(R.string.cleared))
+            syncTvHome()
             showHistoryCards()
         }
 
@@ -116,7 +118,7 @@ class HistoryCards(private val host: MainActivity) {
         }
     }
 
-    private fun resume(h: HistoryEntry) = host.run {
+    internal fun resume(h: HistoryEntry) = host.run {
         if (h.itemUrls.size > 1 && h.episodeIndex in h.itemUrls.indices) {
             playFromList(
                 urls = h.itemUrls,

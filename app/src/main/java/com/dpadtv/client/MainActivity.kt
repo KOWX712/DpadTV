@@ -2,6 +2,7 @@ package com.dpadtv.client
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
@@ -19,6 +20,7 @@ import com.dpadtv.client.data.Api
 import com.dpadtv.client.data.AppStatus
 import com.dpadtv.client.data.Channel
 import com.dpadtv.client.data.Detail
+import com.dpadtv.client.data.HistoryEntry
 import com.dpadtv.client.data.HttpError
 import com.dpadtv.client.data.Prefs
 import com.dpadtv.client.data.QualityProbe
@@ -33,6 +35,7 @@ import com.dpadtv.client.screens.SearchResults
 import com.dpadtv.client.screens.SettingsDialogs
 import com.dpadtv.client.screens.SourcesManager
 import com.dpadtv.client.screens.UpdateInfo
+import com.dpadtv.client.tv.TvHomeBridge
 import com.dpadtv.client.ui.focusFirstAvailable
 import com.dpadtv.client.util.ImageLoader
 import com.dpadtv.client.util.QrAddServer
@@ -124,6 +127,7 @@ class MainActivity : ComponentActivity() {
         homeFeed = HomeFeed(this)
         qualityProbe = QualityProbe(api, prefs, scope)
         maybeCheckUpdate()
+        syncTvHome()
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         root = binding.root
@@ -162,7 +166,30 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // 先把主界面准备好，再处理主屏幕「继续观看」的深链：
         if (prefs.serverUrl.isEmpty()) showSetup() else showBoot()
+        handleTvDeepLink(intent)
+    }
+
+    /** singleTask：从主屏幕再次点卡片时走这里，而不是重走 onCreate。 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleTvDeepLink(intent)
+    }
+
+    private fun handleTvDeepLink(intent: Intent?): Boolean {
+        val entry = TvHomeBridge.historyFromIntent(this, intent) ?: return false
+        toast(getString(R.string.tv_resume_toast))
+        resumeHistory(entry)
+        return true
+    }
+
+    /** 历史发生变化时刷新频道与「继续观看」（写 TvProvider，必须切到 IO 线程）。 */
+    internal fun syncTvHome() {
+        scope.launch(Dispatchers.IO) {
+            runCatching { TvHomeBridge(this@MainActivity).sync() }
+        }
     }
 
     override fun onDestroy() {
@@ -174,6 +201,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        // 从播放器返回时历史可能刚更新过，补一次同步
+        syncTvHome()
     }
 
     internal fun imageLoaderInitialized(): Boolean = ::imageLoader.isInitialized
@@ -355,6 +384,7 @@ class MainActivity : ComponentActivity() {
     /* historyCards 方法派发 */
     internal fun showHistoryCards() = historyCards.showHistoryCards()
     internal fun formatTime(ms: Long): String = historyCards.formatTime(ms)
+    internal fun resumeHistory(entry: HistoryEntry) = historyCards.resume(entry)
 
     /* updateInfo 方法派发 */
     internal fun githubFooter(): TextView = updateInfo.githubFooter()

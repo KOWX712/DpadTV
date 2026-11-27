@@ -316,6 +316,25 @@ class Prefs(ctx: Context) {
         sp.edit { remove("history") }
     }
 
+    /** Android TV 主屏幕频道 ID；发布一次后复用，避免每次启动都新建频道 */
+    var tvChannelId: Long
+        get() = sp.getLong("tv_channel_id", 0L)
+        set(v) = sp.edit { putLong("tv_channel_id", v) }
+
+    /**
+     * 用户在主屏幕上主动移除过的节目 ID：系统要求不要再把它们写回去。
+     * 与 TvHomeBridge.contentId 用同一套（playUrl 哈希）。
+     */
+    fun tvRemovedIds(): Set<String> {
+        val text = sp.getString("tv_removed_ids", "") ?: ""
+        return if (text.isEmpty()) emptySet() else text.split(',').filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun addTvRemovedId(id: String) {
+        if (id.isEmpty()) return
+        sp.edit { putString("tv_removed_ids", (tvRemovedIds() + id).joinToString(",")) }
+    }
+
     /* ------------------------------------------------------------- 播放设置 */
 
     /** 快进/快退步长（秒） */

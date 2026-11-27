@@ -10,6 +10,11 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// buildConfigField 需要一个 Java 字符串字面量，地址里的 \ 和 " 必须转义，
+// 否则 local.properties 里带特殊字符的 URL 会让生成的代码编译不过。
+fun javaString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.dpadtv.client"
 
@@ -99,4 +104,6 @@ dependencies {
     implementation(libs.media3.ui)
     // 二维码生成（纯 Java，仅 core，不含 Android 集成包）
     implementation(libs.zxing.core)
+    // Android TV 主屏幕：把本地观看历史发布成频道与「继续观看」节目
+    implementation(libs.tvprovider)
 }

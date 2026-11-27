@@ -16,6 +16,12 @@ import com.dpadtv.client.data.Prefs
 import com.dpadtv.client.player.EpisodePicker
 import com.dpadtv.client.player.PlaybackSession
 import com.dpadtv.client.player.PlayerChrome
+import com.dpadtv.client.tv.TvHomeBridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * 原生播放页（Media3 / ExoPlayer）。
@@ -70,6 +76,9 @@ class PlayerActivity : ComponentActivity() {
     internal lateinit var picker: EpisodePicker
 
     internal val handler = Handler(Looper.getMainLooper())
+
+    /** 退出播放时把刚写入的历史同步到电视主屏幕；生命周期结束时取消。 */
+    private val tvSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -246,9 +255,11 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         session.persistProgress()
         session.player?.pause()
+        tvSyncScope.launch { runCatching { TvHomeBridge(this@PlayerActivity).sync() } }
     }
 
     override fun onDestroy() {
+        tvSyncScope.cancel()
         handler.removeCallbacks(session.saveTick)
         handler.removeCallbacks(chrome.uiTick)
         handler.removeCallbacks(chrome.hideUi)
