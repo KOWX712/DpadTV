@@ -114,6 +114,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        if (prefs.serverUrl.isEmpty() && BuildConfig.DEFAULT_URL.isNotBlank() && BuildConfig.DEFAULT_PASSWORD.isNotBlank()) {
+            prefs.serverUrl = BuildConfig.DEFAULT_URL
+            prefs.password = BuildConfig.DEFAULT_PASSWORD
+        }
         api = Api(prefs.serverUrl.ifEmpty { BuildConfig.DEFAULT_URL }, this)
         api.restoreCookie(prefs.cookie)
         imageLoader = ImageLoader(api)
