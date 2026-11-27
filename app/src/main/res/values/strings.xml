@@ -115,6 +115,7 @@
     <string name="interface_section">界面</string>
     <string name="homebar_settings">首页按钮排序</string>
     <string name="update_banner_setting">首页更新提示</string>
+    <string name="launch_on_boot_setting">开机自动启动</string>
     <string name="server_section">服务器</string>
     <string name="server_address">服务器地址</string>
     <string name="clear_cache">清理缓存</string>

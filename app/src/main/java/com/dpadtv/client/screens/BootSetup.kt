@@ -344,6 +344,13 @@ class BootSetup(private val host: MainActivity) {
             prefs.updateBannerEnabled = !prefs.updateBannerEnabled
             showSetup()
         }
+        bindRow(
+            binding.rowLaunchOnBoot, host.getString(R.string.launch_on_boot_setting),
+            if (prefs.launchOnBoot) host.getString(R.string.on) else host.getString(R.string.off)
+        ) {
+            prefs.launchOnBoot = !prefs.launchOnBoot
+            showSetup()
+        }
         bindRow(binding.rowServerAddress, host.getString(R.string.server_address), prefs.serverUrl) { showServerSettings() }
         bindRow(binding.rowClearCache, host.getString(R.string.clear_cache), cacheSummary()) { showClearCache() }
 

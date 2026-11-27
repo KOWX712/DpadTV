@@ -97,6 +97,12 @@
             <include
                 android:id="@+id/rowUpdateBanner"
                 layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/rowLaunchOnBoot"
+                layout="@layout/component_setting_row" />
         </LinearLayout>
 
         <!-- 服务器 -->

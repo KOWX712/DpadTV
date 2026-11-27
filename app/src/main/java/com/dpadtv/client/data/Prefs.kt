@@ -68,6 +68,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("cookie", "") ?: ""
         set(v) = sp.edit { putString("cookie", v) }
 
+    /** 开机后自动打开 App；默认关闭，由设置页显式开启。 */
+    var launchOnBoot: Boolean
+        get() = sp.getBoolean("launch_on_boot", false)
+        set(v) = sp.edit { putBoolean("launch_on_boot", v) }
+
     fun sources(): MutableList<SourceConfig> {
         val text = sp.getString("sources", "[]") ?: "[]"
         val out = ArrayList<SourceConfig>()
