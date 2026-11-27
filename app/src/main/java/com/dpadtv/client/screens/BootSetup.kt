@@ -4,10 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.BaseAdapter
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.dpadtv.client.MainActivity
@@ -15,21 +15,13 @@ import com.dpadtv.client.R
 import com.dpadtv.client.data.AppStatus
 import com.dpadtv.client.data.LiveSource
 import com.dpadtv.client.data.SourceConfig
-import com.dpadtv.client.ui.TEXT_COLOR
-import com.dpadtv.client.ui.Ui
-import com.dpadtv.client.ui.bindList
-import com.dpadtv.client.ui.brandRow
-import com.dpadtv.client.ui.button
-import com.dpadtv.client.ui.card
-import com.dpadtv.client.ui.divider
+import com.dpadtv.client.databinding.ComponentSettingRowBinding
+import com.dpadtv.client.databinding.ItemTextRowBinding
+import com.dpadtv.client.databinding.ScreenBootBinding
+import com.dpadtv.client.databinding.ScreenFileBrowserBinding
+import com.dpadtv.client.databinding.ScreenInputBinding
+import com.dpadtv.client.databinding.ScreenSetupCompactBinding
 import com.dpadtv.client.ui.dp
-import com.dpadtv.client.ui.field
-import com.dpadtv.client.ui.hScroll
-import com.dpadtv.client.ui.hintText
-import com.dpadtv.client.ui.newList
-import com.dpadtv.client.ui.sectionLabel
-import com.dpadtv.client.ui.settingRow
-import com.dpadtv.client.ui.topBar
 
 class BootSetup(private val host: MainActivity) {
     /** 设置页是否展开「服务器连接」区块。已连接时默认收起（低频操作不占首屏） */
@@ -38,45 +30,12 @@ class BootSetup(private val host: MainActivity) {
     /** 启动页：先自动连服务器（同时拉取服务端下发的片源配置），再进首页。 */
     internal fun showBoot(): Unit = host.run {
         currentScreen = "boot"
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(56), dp(36), dp(56), dp(36))
-        }
-        col.addView(brandRow())
-        col.addView(TextView(this).apply {
-            text = host.getString(R.string.connecting_server)
-            textSize = 18f
-            setTextColor(Ui.TEXT_DIM)
-            setPadding(0, dp(18), 0, dp(4))
-        })
-        col.addView(TextView(this).apply {
-            text = api.baseUrl
-            textSize = 13f
-            setTextColor(Ui.TEXT_FAINT)
-        })
-        // 转圈比一行静态文字更能说明「还在努力」，网络慢时用户不会以为卡死
-        col.addView(
-            android.widget.ProgressBar(this).apply { isIndeterminate = true },
-            LinearLayout.LayoutParams(dp(36), dp(36)).apply { topMargin = dp(20) },
-        )
-        col.addView(
-            button(host.getString(R.string.reconnect)) { autoConnect() },
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44),
-            ).apply { topMargin = dp(20) },
-        )
-        col.addView(button(host.getString(R.string.manual_server_setup)) { showSetup() })
-        // 垂直水平居中，别让开机画面孤零零挂在左上角
-        setScreen(FrameLayout(this).apply {
-            addView(
-                col, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER,
-                )
-            )
-        })
+        val binding = ScreenBootBinding.inflate(layoutInflater)
+        binding.bootBaseUrl.text = api.baseUrl
+        binding.bootReconnect.setOnClickListener { autoConnect() }
+        binding.bootManualSetup.setOnClickListener { showSetup() }
+        // 垂直水平居中，别让开机画面孤零零挂在左上角（由 screen_boot.xml 的 gravity=center 实现）
+        setScreen(binding.root)
         autoConnect()
     }
 
@@ -236,31 +195,22 @@ class BootSetup(private val host: MainActivity) {
             entries.add(name to f)
         }
 
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(40), dp(20), dp(40), dp(16))
-        }
-        col.addView(topBar(host.getString(R.string.select_file), back = { showSources() }))
-        col.addView(TextView(this).apply {
-            text = browsePath
-            textSize = 13f
-            setTextColor(Ui.TEXT_FAINT)
-            setPadding(0, 0, 0, dp(6))
-        })
-
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button(host.getString(R.string.path_sdcard)) { showFileBrowser("/sdcard") })
-        bar.addView(button(host.getString(R.string.path_storage)) { showFileBrowser("/storage") })
-        bar.addView(button(host.getString(R.string.auto_find)) {
+        val binding = ScreenFileBrowserBinding.inflate(layoutInflater)
+        binding.filePath.text = browsePath
+        binding.fileBack.setOnClickListener { showSources() }
+        binding.fileSdcard.setOnClickListener { showFileBrowser("/sdcard") }
+        binding.fileStorage.setOnClickListener { showFileBrowser("/storage") }
+        binding.fileAutoFind.setOnClickListener {
             val found = findReadableStorageRoot()
             if (found != null) {
                 showFileBrowser(found)
             } else {
                 toast(host.getString(R.string.storage_restricted))
             }
-        })
-        col.addView(hScroll(bar))
+        }
+
         // 顶部栏是横向滚动容器：左右键若找不到可见邻居，就吞掉按键，避免焦点跑到屏幕外
+        val bar = binding.fileButtonBar
         for (bi in 0 until bar.childCount) {
             val bv = bar.getChildAt(bi)
             bv.setOnKeyListener { view, code, ev ->
@@ -279,16 +229,13 @@ class BootSetup(private val host: MainActivity) {
                 } else {
                     false
                 }
-                // 没有邻居，或邻居不可见（在滚动区域外）时，消费掉按键
-                // 只允许在按钮栏内部移动：邻居跑到栏外（比如海报格子）就吞掉按键
             }
         }
 
         if (entries.isEmpty()) {
-            col.addView(hintText(host.getString(R.string.empty_dir)))
+            binding.fileEmptyHint.visibility = View.VISIBLE
         } else {
-            val listView = newList()
-            bindList(listView, entries.map { it.first }, onItem = { idx ->
+            val onEntry: (Int) -> Unit = { idx ->
                 val f = entries[idx].second
                 if (f.isDirectory) {
                     showFileBrowser(f.absolutePath)
@@ -297,14 +244,43 @@ class BootSetup(private val host: MainActivity) {
                 } else {
                     runApi(host.getString(R.string.reading_file), { f.readText() }, { text -> importText(text) })
                 }
-            })
-            col.addView(
-                listView, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-                )
-            )
+            }
+            val listView = binding.fileList
+            listView.adapter = object : BaseAdapter() {
+                override fun getCount() = entries.size
+                override fun getItem(position: Int): Any = entries[position]
+                override fun getItemId(position: Int) = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    // 行布局复用共享的 item_text_row.xml（根即 TextView，样式/焦点环与旧代码一致）
+                    val row = (convertView as? TextView)?.let { ItemTextRowBinding.bind(it) }
+                        ?: ItemTextRowBinding.inflate(layoutInflater, parent, false)
+                    val tv = row.textRow
+                    tv.text = entries[position].first
+                    tv.setOnClickListener { onEntry(position) }
+                    return tv
+                }
+            }
+            listView.setOnItemClickListener { _, _, position, _ -> onEntry(position) }
+            // 有些遥控器/模拟器的 OK 键不走 onItemClick，这里显式兜底，保证按下去一定有反应
+            listView.setOnKeyListener { _, keyCode, event ->
+                val isOk = keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                        keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                        keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && isOk) {
+                    val pos = listView.selectedItemPosition
+                    if (pos >= 0) {
+                        onEntry(pos)
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            }
+            listView.visibility = View.VISIBLE
         }
-        setScreen(col)
+        setScreen(binding.root)
     }
 
     /* ------------------------------------------------------------- 设置界面 */
@@ -323,77 +299,57 @@ class BootSetup(private val host: MainActivity) {
 
     /* ------------------------------------------------------------- 播放设置 */
 
+    /** 把标题/当前值/点击回调写进共享的 component_setting_row 布局。 */
+    private fun bindRow(
+        row: ComponentSettingRowBinding,
+        title: String,
+        value: String = "",
+        onClick: () -> Unit,
+    ) {
+        row.rowTitle.text = title
+        // 原来的 settingRow() 在没有 value 时根本不添加那个 TextView，这里用 GONE 对齐
+        if (value.isEmpty()) {
+            row.rowValue.visibility = View.GONE
+        } else {
+            row.rowValue.text = value
+        }
+        row.settingRow.setOnClickListener { onClick() }
+    }
+
     internal fun showSetupCompact(): Unit = host.run {
         val sources = prefs.sources()
         val enabledCount = sources.count { it.enabled }
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(24), dp(48), dp(24))
-        }
-        col.addView(brandRow())
-        col.addView(TextView(this).apply {
-            text = host.getString(R.string.settings)
-            textSize = 24f
-            setTextColor(TEXT_COLOR)
-            setPadding(0, dp(2), 0, 0)
-        })
-        col.addView(TextView(this).apply {
-            text = prefs.serverUrl
-            textSize = 13f
-            setTextColor(Ui.TEXT_FAINT)
-            setPadding(0, dp(4), 0, dp(2))
-        })
+        val binding = ScreenSetupCompactBinding.inflate(layoutInflater)
+        binding.setupServerUrl.text = prefs.serverUrl
 
         // 设置项按「内容 / 播放 / 界面 / 服务器」分组：
         // 原来 7 个按钮平铺，谁高频谁低频完全看不出来，也没有任何当前值。
-        col.addView(sectionLabel(host.getString(R.string.content_section)))
-        val content = card()
-        content.addView(
-            settingRow(
-                host.getString(R.string.source_management),
-                host.getString(R.string.sources_enabled_count, enabledCount, sources.size),
-            ) { showSources() })
-        content.addView(divider())
-        content.addView(settingRow(host.getString(R.string.live_source), host.getString(R.string.live_count, prefs.liveUrls().size)) {
+        bindRow(
+            binding.rowSources, host.getString(R.string.source_management),
+            host.getString(R.string.sources_enabled_count, enabledCount, sources.size)
+        ) { showSources() }
+        bindRow(
+            binding.rowLive, host.getString(R.string.live_source),
+            host.getString(R.string.live_count, prefs.liveUrls().size)
+        ) {
             liveChannels = emptyList()
             showLive()
-        })
-        col.addView(content)
+        }
+        bindRow(binding.rowPlayback, host.getString(R.string.playback_settings), playSettingsSummary()) { showPlaySettings() }
+        bindRow(binding.rowHomeBar, host.getString(R.string.homebar_settings)) { showHomeBarSettings() }
+        bindRow(
+            binding.rowUpdateBanner, host.getString(R.string.update_banner_setting),
+            if (prefs.updateBannerEnabled) host.getString(R.string.on) else host.getString(R.string.off)
+        ) {
+            prefs.updateBannerEnabled = !prefs.updateBannerEnabled
+            showSetup()
+        }
+        bindRow(binding.rowServerAddress, host.getString(R.string.server_address), prefs.serverUrl) { showServerSettings() }
+        bindRow(binding.rowClearCache, host.getString(R.string.clear_cache), cacheSummary()) { showClearCache() }
 
-        col.addView(sectionLabel(host.getString(R.string.playback_section)))
-        col.addView(card().apply {
-            addView(settingRow(host.getString(R.string.playback_settings), playSettingsSummary()) { showPlaySettings() })
-        })
-
-        col.addView(sectionLabel(host.getString(R.string.interface_section)))
-        val interfaceCard = card()
-        interfaceCard.addView(settingRow(host.getString(R.string.homebar_settings)) { showHomeBarSettings() })
-        interfaceCard.addView(divider())
-        interfaceCard.addView(
-            settingRow(
-                host.getString(R.string.update_banner_setting),
-                if (prefs.updateBannerEnabled) host.getString(R.string.on) else host.getString(R.string.off),
-            ) {
-                prefs.updateBannerEnabled = !prefs.updateBannerEnabled
-                showSetup()
-            })
-        col.addView(interfaceCard)
-
-        col.addView(sectionLabel(host.getString(R.string.server_section)))
-        val server = card()
-        server.addView(settingRow(host.getString(R.string.server_address), prefs.serverUrl) { showServerSettings() })
-        server.addView(divider())
-        server.addView(settingRow(host.getString(R.string.clear_cache), cacheSummary()) { showClearCache() })
-        col.addView(server)
-
-        col.addView(
-            button(host.getString(R.string.back_home), primary = true) { showRecommend() },
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44),
-            ).apply { topMargin = dp(20) },
-        )
-        host.updateInfo.footerView = githubFooter().also { col.addView(it) }
-        setScreen(android.widget.ScrollView(this).apply { addView(col) })
+        binding.setupHome.setOnClickListener { showRecommend() }
+        host.updateInfo.footerView = githubFooter().also { binding.setupFooterHost.addView(it) }
+        setScreen(binding.root)
     }
 
     /* --------------------------------------------------------------- 添加片源 */
@@ -408,25 +364,38 @@ class BootSetup(private val host: MainActivity) {
         onOk: (String) -> Unit,
     ): Unit = host.run {
         currentScreen = "input"
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(22), dp(48), dp(18))
+        val binding = ScreenInputBinding.inflate(layoutInflater)
+        binding.inputTitle.text = title
+        binding.inputBack.setOnClickListener { backTo() }
+
+        val input = binding.inputField.root
+        input.setHint(hint)
+        // 首次布局前控件宽度是 0，此时 setText 会算出横向滚动偏移，布局撑开后开头字符被裁掉。
+        // post{} 无效（在布局前执行），所以等第一次布局真正完成后再写入文字。
+        if (value.isNotEmpty()) {
+            input.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    v: View, left: Int, top: Int, right: Int, bottom: Int,
+                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+                ) {
+                    v.removeOnLayoutChangeListener(this)
+                    (v as EditText).setText(value)
+                    v.setSelection(value.length)
+                    v.scrollTo(0, 0)
+                }
+            })
         }
-        col.addView(topBar(title, back = backTo))
-        val input = field(hint, value)
         if (multiline) {
-            input.setSingleLine(false)
+            input.isSingleLine = false
             input.minLines = 8
             input.maxLines = 14
+            // 输入框不放大：放大后它会比父容器宽出 46px，实测会导致聚焦状态首字符渲染异常
             input.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(300)
             )
         }
-        col.addView(input)
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button(host.getString(R.string.confirm), primary = true) { onOk(input.text.toString().trim()) })
-        col.addView(hScroll(bar))
-        setScreen(col)
+        binding.inputConfirm.setOnClickListener { onOk(input.text.toString().trim()) }
+        setScreen(binding.root)
         input.requestFocus()
     }
 

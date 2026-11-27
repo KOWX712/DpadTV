@@ -1,7 +1,6 @@
 package com.dpadtv.client.screens
 
 import android.app.AlertDialog
-import android.graphics.Color
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -9,20 +8,14 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
 import com.dpadtv.client.data.Channel
 import com.dpadtv.client.data.FavLive
-import com.dpadtv.client.ui.applyFocusStyle
-import com.dpadtv.client.ui.button
-import com.dpadtv.client.ui.dp
-import com.dpadtv.client.ui.hScroll
-import com.dpadtv.client.ui.hintText
-import com.dpadtv.client.ui.newList
-import com.dpadtv.client.ui.topBar
+import com.dpadtv.client.databinding.ItemTextRowBinding
+import com.dpadtv.client.databinding.ScreenLiveBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -122,59 +115,78 @@ class LiveTv(private val host: MainActivity) {
     /** 直播页统一的渲染：频道列表 + 顶部操作条，两种模式（当前源 / 收藏夹）共用 */
     internal fun renderLivePage(shown: List<Channel>, title: String, tail: String, activeLabel: String): Unit = host.run {
         liveShown = shown
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(40), dp(20), dp(40), dp(16))
-        }
-        col.addView(topBar(title, back = { showRecommend() }, tail = tail))
 
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        if (liveShowFavorites) {
-            bar.addView(button(host.getString(R.string.back_to_channels)) { liveShowFavorites = false; showLive() })
-        } else {
-            bar.addView(button(host.getString(R.string.source_prefix) + activeLabel.take(12)) { pickLiveSource() })
-            bar.addView(button(host.getString(R.string.add_live_source)) { addLiveDialog() })
-            bar.addView(button(host.getString(R.string.delete)) { removeLiveSourceDialog() })
-            bar.addView(
-                button(
-                    if (liveGroupFilter.isEmpty()) host.getString(R.string.group) else host.getString(R.string.group_prefix) + liveGroupFilter.take(
-                        10
-                    )
-                ) {
-                    val groups = listOf(host.getString(R.string.all_groups)) + liveShown.map { it.group }.distinct().sorted()
-                    AlertDialog.Builder(this)
-                        .setTitle(host.getString(R.string.filter_by_group))
-                        .setItems(groups.toTypedArray()) { _, which ->
-                            liveGroupFilter = if (which == 0) "" else groups[which]
-                            showLive()
-                        }
-                        .show()
-                },
-            )
-        }
-        bar.addView(button(if (liveShowFavorites) host.getString(R.string.in_favorites) else host.getString(R.string.favorites)) {
-            if (!liveShowFavorites) liveShowFavorites = true
+        val binding = ScreenLiveBinding.inflate(layoutInflater)
+
+        binding.liveBack.setOnClickListener { showRecommend() }
+        binding.liveTitle.text = title
+        binding.liveTail.text = tail
+
+        // 按钮都在 XML 里，按模式切换可见性（可见顺序与原程序化构建一致）
+        binding.btnBackToChannels.visibility =
+            if (liveShowFavorites) View.VISIBLE else View.GONE
+        binding.btnBackToChannels.setOnClickListener {
+            liveShowFavorites = false
             showLive()
-        })
-        bar.addView(button(host.getString(R.string.probe)) { probeLiveChannels(liveShown) })
-        if (!liveShowFavorites) {
-            bar.addView(button(if (liveOnlyAlive) host.getString(R.string.only_alive_on) else host.getString(R.string.only_alive)) {
-                if (!liveOnlyAlive && liveProbeResult.isEmpty()) {
-                    // 还没测过就开筛选只会得到空列表，先提示去测活
-                    toast(host.getString(R.string.probe_first))
-                } else {
-                    liveOnlyAlive = !liveOnlyAlive
+        }
+
+        binding.btnSource.visibility =
+            if (liveShowFavorites) View.GONE else View.VISIBLE
+        binding.btnSource.text = host.getString(R.string.source_prefix) + activeLabel.take(12)
+        binding.btnSource.setOnClickListener { pickLiveSource() }
+
+        binding.btnAddSource.visibility =
+            if (liveShowFavorites) View.GONE else View.VISIBLE
+        binding.btnAddSource.setOnClickListener { addLiveDialog() }
+
+        binding.btnDelete.visibility =
+            if (liveShowFavorites) View.GONE else View.VISIBLE
+        binding.btnDelete.setOnClickListener { removeLiveSourceDialog() }
+
+        binding.btnGroup.visibility =
+            if (liveShowFavorites) View.GONE else View.VISIBLE
+        binding.btnGroup.text =
+            if (liveGroupFilter.isEmpty()) host.getString(R.string.group)
+            else host.getString(R.string.group_prefix) + liveGroupFilter.take(10)
+        binding.btnGroup.setOnClickListener {
+            val groups = listOf(host.getString(R.string.all_groups)) + liveShown.map { it.group }.distinct().sorted()
+            AlertDialog.Builder(this)
+                .setTitle(host.getString(R.string.filter_by_group))
+                .setItems(groups.toTypedArray()) { _, which ->
+                    liveGroupFilter = if (which == 0) "" else groups[which]
                     showLive()
                 }
-            })
+                .show()
         }
-        col.addView(hScroll(bar))
 
-        col.addView(hintText(host.getString(R.string.live_key_hint)))
+        binding.btnFavorites.text =
+            if (liveShowFavorites) host.getString(R.string.in_favorites) else host.getString(R.string.favorites)
+        binding.btnFavorites.setOnClickListener {
+            if (!liveShowFavorites) liveShowFavorites = true
+            showLive()
+        }
+
+        binding.btnProbe.setOnClickListener { probeLiveChannels(liveShown) }
+
+        binding.btnOnlyAlive.visibility =
+            if (liveShowFavorites) View.GONE else View.VISIBLE
+        binding.btnOnlyAlive.text =
+            if (liveOnlyAlive) host.getString(R.string.only_alive_on) else host.getString(R.string.only_alive)
+        binding.btnOnlyAlive.setOnClickListener {
+            if (!liveOnlyAlive && liveProbeResult.isEmpty()) {
+                // 还没测过就开筛选只会得到空列表，先提示去测活
+                toast(host.getString(R.string.probe_first))
+            } else {
+                liveOnlyAlive = !liveOnlyAlive
+                showLive()
+            }
+        }
+
+        binding.liveHint.text = host.getString(R.string.live_key_hint)
 
         val sorted = shown.sortedWith(compareBy({ it.group }, { it.name }))
         liveSorted = sorted
-        val listView = newList()
+        val listView = binding.liveList
         liveListView = listView
         // 单焦点遥控器上「先选中行、再挪到按钮点收藏」根本走不通，
         // 所以收藏/取消收藏直接绑在列表的左右键上，按完原地刷新星标
@@ -183,16 +195,13 @@ class LiveTv(private val host: MainActivity) {
             override fun getItem(position: Int): Any = liveSorted[position]
             override fun getItemId(position: Int): Long = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val tv = (convertView as? TextView) ?: TextView(host).apply {
-                    textSize = 17f
-                    setPadding(dp(18), dp(12), dp(18), dp(12))
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                }
+                // 行布局复用共享的 item_text_row.xml（根即 TextView，样式/焦点环与旧代码一致）
+                val row = (convertView as? TextView)?.let { ItemTextRowBinding.bind(it) }
+                    ?: ItemTextRowBinding.inflate(layoutInflater)
+                val tv = row.textRow
                 val ch = liveSorted[position]
                 tv.text = liveRowLabel(ch)
                 tv.setOnClickListener { playLive(liveSorted, position) }
-                applyFocusStyle(tv, Color.TRANSPARENT, tv)
                 return tv
             }
         }
@@ -252,13 +261,8 @@ class LiveTv(private val host: MainActivity) {
                 else -> false
             }
         }
-        col.addView(
-            listView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        )
 
-        setScreen(col)
+        setScreen(binding.root)
         listView.requestFocus()
     }
 

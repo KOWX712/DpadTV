@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 选集格：已观看（暗底 + 弱化文字） -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/episodeCellWatched"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="@dimen/focus_inset">
+
+    <TextView
+        android:id="@+id/episodeNumberWatched"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_episode_watched"
+        android:gravity="center"
+        android:paddingLeft="6dp"
+        android:paddingTop="11dp"
+        android:paddingRight="6dp"
+        android:paddingBottom="11dp"
+        android:textColor="@color/text_faint"
+        android:textSize="15sp" />
+</FrameLayout>

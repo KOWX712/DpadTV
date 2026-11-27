@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/serverContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg"
+        android:orientation="vertical"
+        android:paddingLeft="48dp"
+        android:paddingTop="22dp"
+        android:paddingRight="48dp"
+        android:paddingBottom="22dp">
+
+        <!-- 二级页顶栏：返回 + 页面名 -->
+        <LinearLayout
+            android:id="@+id/topBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="12dp">
+
+            <Button
+                android:id="@+id/topBackButton"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginRight="8dp"
+                android:text="@string/back"
+                android:textAllCaps="false" />
+
+            <TextView
+                android:id="@+id/topBarTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingLeft="14dp"
+                android:singleLine="true"
+                android:text="@string/server_settings"
+                android:textColor="@color/text"
+                android:textSize="19sp" />
+        </LinearLayout>
+
+        <include
+            android:id="@+id/hintText"
+            layout="@layout/component_hint" />
+
+        <include
+            android:id="@+id/urlLabel"
+            layout="@layout/component_section_label" />
+
+        <include
+            android:id="@+id/urlField"
+            layout="@layout/component_field" />
+
+        <include
+            android:id="@+id/pwdLabel"
+            layout="@layout/component_section_label" />
+
+        <include
+            android:id="@+id/passwordField"
+            layout="@layout/component_field" />
+
+        <TextView
+            android:id="@+id/statusLine"
+            style="@style/Text.Faint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="14dp"
+            android:paddingBottom="6dp" />
+
+        <HorizontalScrollView
+            android:id="@+id/buttonBarScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:descendantFocusability="afterDescendants"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/buttonBar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/connectButton"
+                    style="@style/Control.Button.Primary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginRight="8dp"
+                    android:text="@string/connect_login"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/backButton"
+                    style="@style/Control.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginRight="8dp"
+                    android:text="@string/back"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+    </LinearLayout>
+</ScrollView>

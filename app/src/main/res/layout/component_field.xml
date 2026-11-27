@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.dpadtv.client.ui.NoScrollEditText xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fieldInput"
+    style="@style/Control.Field"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:inputType="text" />

@@ -8,9 +8,10 @@ import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.dpadtv.client.PlayerActivity
 import com.dpadtv.client.R
-import com.dpadtv.client.ui.Ui
+import com.dpadtv.client.ui.color
 
 /**
  * 选集面板控制器：网格视图、显示/隐藏与选集状态。
@@ -45,11 +46,11 @@ class EpisodePicker(private val host: PlayerActivity) {
         val panel = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(20), dp(28), dp(20))
-            background = Ui.bg(host, Ui.BG, Ui.R_CARD, 0, 1, Ui.STROKE)
+            background = ContextCompat.getDrawable(host, R.drawable.bg_surface_stroke)
         }
         pickerTitle = TextView(host).apply {
             textSize = 17f
-            setTextColor(Ui.TEXT)
+            setTextColor(host.color(R.color.text))
             setPadding(0, 0, 0, dp(14))
         }
         panel.addView(pickerTitle)
@@ -62,7 +63,7 @@ class EpisodePicker(private val host: PlayerActivity) {
             isFocusable = true
             isFocusableInTouchMode = true
             // 选中格：淡蓝填充 + 2dp 描边，和主界面列表同一套
-            setSelector(Ui.bg(host, 0x1A38BDF8, Ui.R_BTN, 0, 2, Ui.ACCENT))
+            setSelector(ContextCompat.getDrawable(host, R.drawable.list_selector))
             adapter = object : BaseAdapter() {
                 override fun getCount() = session.urls.size
                 override fun getItem(position: Int): Any = position
@@ -79,7 +80,7 @@ class EpisodePicker(private val host: PlayerActivity) {
                     tv.text = host.getString(R.string.episode_number, position + 1)
                     // 正在播放的这一集常亮，方便一眼看到自己在哪
                     tv.setTextColor(
-                        if (position == session.currentIndex) Ui.ACCENT else Ui.TEXT_DIM,
+                        if (position == session.currentIndex) host.color(R.color.accent) else host.color(R.color.text_dim),
                     )
                     return tv
                 }

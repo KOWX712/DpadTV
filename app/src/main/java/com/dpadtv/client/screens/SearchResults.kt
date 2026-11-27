@@ -1,24 +1,21 @@
 package com.dpadtv.client.screens
 
 import android.app.AlertDialog
+import android.graphics.Outline
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.ArrayAdapter
 import android.widget.BaseAdapter
-import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
 import com.dpadtv.client.data.SearchItem
-import com.dpadtv.client.ui.PosterHolder
-import com.dpadtv.client.ui.bindPoster
-import com.dpadtv.client.ui.buildPoster
-import com.dpadtv.client.ui.button
-import com.dpadtv.client.ui.chip
+import com.dpadtv.client.databinding.DialogClearSearchHistoryBinding
+import com.dpadtv.client.databinding.DialogSourceFilterBinding
+import com.dpadtv.client.databinding.ItemPosterBinding
+import com.dpadtv.client.databinding.ScreenResultsBinding
 import com.dpadtv.client.ui.dp
-import com.dpadtv.client.ui.hScroll
-import com.dpadtv.client.ui.hintText
-import com.dpadtv.client.ui.posterGrid
-import com.dpadtv.client.ui.screen
-import com.dpadtv.client.ui.topBar
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,58 +46,60 @@ class SearchResults(private val host: MainActivity) {
         }
         resultGroups = visible.groupBy { it.name }.map { (title, items) -> title to items }
 
-        val col = screen()
-        col.addView(
-            topBar(
-                host.getString(R.string.search_results),
-                back = { backFromResults() },
-                tail = host.getString(R.string.results_tail, resultGroups.size, visible.size),
-            )
-        )
+        val binding = ScreenResultsBinding.inflate(layoutInflater)
+        binding.topBarTitle.text = host.getString(R.string.search_results)
+        binding.resultsTail.text = host.getString(R.string.results_tail, resultGroups.size, visible.size)
+        binding.backButton.setOnClickListener { backFromResults() }
 
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(
-            chip(
-                if (sourcesManager.sourceFilter.isEmpty()) host.getString(R.string.all_sources) else host.getString(
-                    R.string.source_filter_label,
-                    sourcesManager.sourceFilter
-                ),
-                active = sourcesManager.sourceFilter.isNotEmpty(),
-            ) { pickSourceFilter() })
-        bar.addView(button(host.getString(R.string.search_again)) { showHome() })
-        col.addView(hScroll(bar))
+        val filterActive = sourcesManager.sourceFilter.isNotEmpty()
+        binding.sourceFilterChip.apply {
+            text = if (sourcesManager.sourceFilter.isEmpty()) host.getString(R.string.all_sources) else host.getString(
+                R.string.source_filter_label,
+                sourcesManager.sourceFilter
+            )
+            // chip() 的选中态强调色/文字色在 XML 里拆成两套 drawable，这里只切资源
+            setTextColor(ContextCompat.getColor(host, if (filterActive) R.color.ink else R.color.text_dim))
+            setBackgroundResource(if (filterActive) R.drawable.bg_nav_tab_active else R.drawable.bg_chip)
+            setOnClickListener { pickSourceFilter() }
+        }
+        binding.searchAgainButton.setOnClickListener { showHome() }
+
+        binding.noResultsHint.hintText.text = host.getString(R.string.no_results)
 
         if (resultGroups.isEmpty()) {
-            col.addView(hintText(host.getString(R.string.no_results)))
-            setScreen(col)
+            binding.noResultsHint.root.visibility = View.VISIBLE
+            binding.resultsGrid.visibility = View.GONE
+            setScreen(binding.root)
             return@run
         }
 
-        val grid = posterGrid(6).apply { setPadding(0, dp(12), 0, 0) }
-        grid.adapter = resultsAdapter()
-        grid.setOnItemClickListener { _, _, pos, _ ->
+        binding.noResultsHint.root.visibility = View.GONE
+        binding.resultsGrid.visibility = View.VISIBLE
+        binding.resultsGrid.adapter = resultsAdapter()
+        binding.resultsGrid.setOnItemClickListener { _, _, pos, _ ->
             resultGroups.getOrNull(pos)?.let { openDetail(it.second.first()) }
         }
-        col.addView(
-            grid, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        )
 
-        setScreen(col)
-        grid.requestFocus()
+        setScreen(binding.root)
+        binding.resultsGrid.requestFocus()
     }
 
     /** 来源筛选：多源搜同一部片时，先把结果收窄到一个采集站 */
     internal fun pickSourceFilter(): Unit = host.run {
         val names = listOf(host.getString(R.string.all_sources)) + lastResults.map { it.sourceName }.distinct().sorted()
-        AlertDialog.Builder(this)
+        val dialogBinding = DialogSourceFilterBinding.inflate(layoutInflater)
+        dialogBinding.sourceFilterList.adapter =
+            ArrayAdapter(this, R.layout.item_text_row, R.id.textRow, names)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(host.getString(R.string.filter_source_title))
-            .setItems(names.toTypedArray()) { _, which ->
-                sourcesManager.sourceFilter = if (which == 0) "" else names[which]
-                showResults()
-            }
+            .setView(dialogBinding.root)
             .show()
+        dialogBinding.sourceFilterList.setOnItemClickListener { _, _, which, _ ->
+            sourcesManager.sourceFilter = if (which == 0) "" else names[which]
+            // setItems() 点选后会自动关掉弹窗，这里手动补上同样的行为
+            dialog.dismiss()
+            showResults()
+        }
     }
 
     internal fun resultsAdapter(): BaseAdapter = object : BaseAdapter() {
@@ -109,21 +108,41 @@ class SearchResults(private val host: MainActivity) {
         override fun getItemId(position: Int) = position.toLong()
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val holder = (convertView?.tag as? PosterHolder) ?: host.buildPoster()
+            val fresh = convertView == null
+            val binding = if (fresh) {
+                ItemPosterBinding.inflate(host.layoutInflater, parent, false)
+            } else {
+                ItemPosterBinding.bind(convertView)
+            }
+            if (fresh) {
+                // 共享的 item_poster.xml 不含圆角裁剪，补回原 buildPoster() 的海报轮廓
+                binding.posterImg.clipToOutline = true
+                binding.posterImg.outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        val radius = host.resources.getDimensionPixelSize(R.dimen.r_card).toFloat()
+                        outline.setRoundRect(0, 0, view.width, view.height, radius)
+                    }
+                }
+            }
             val group = resultGroups[position]
             val title = group.first
             val items = group.second
             val first = items.first()
             val srcs = items.map { it.sourceName }.distinct()
             // 角标显示「几个来源找得到」，比把来源名塞进标题更省空间
-            host.bindPoster(
-                holder,
-                first.pic,
-                title,
-                meta = if (srcs.size > 1) host.getString(R.string.source_count, srcs.size) else srcs.firstOrNull().orEmpty(),
-            )
-            holder.cell.setOnClickListener { host.openDetail(first) }
-            return holder.cell
+            val meta = if (srcs.size > 1) host.getString(R.string.source_count, srcs.size) else srcs.firstOrNull().orEmpty()
+            binding.posterTitle.text = title
+            binding.posterMeta.text = meta
+            binding.posterMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+            // 原 bindPoster 不传评分，角标保持隐藏
+            binding.posterBadge.visibility = View.GONE
+            binding.posterImg.tag = first.pic
+            binding.posterImg.setImageBitmap(null)
+            host.imageLoader.load(first.pic, host.dp(200), host.dp(300)) { bmp ->
+                if (binding.posterImg.tag == first.pic) binding.posterImg.setImageBitmap(bmp)
+            }
+            binding.posterCell.setOnClickListener { host.openDetail(first) }
+            return binding.posterCell
         }
     }
 
@@ -146,9 +165,11 @@ class SearchResults(private val host: MainActivity) {
 
     /** 清空搜索记录：误按一下就要重新攒，先问一句 */
     internal fun confirmClearSearchHistory(): Unit = host.run {
+        val dialogBinding = DialogClearSearchHistoryBinding.inflate(layoutInflater)
+        dialogBinding.clearSearchMessage.text = host.getString(R.string.clear_search_history_msg)
         AlertDialog.Builder(this)
             .setTitle(host.getString(R.string.clear_search_history_title))
-            .setMessage(host.getString(R.string.clear_search_history_msg))
+            .setView(dialogBinding.root)
             .setPositiveButton(host.getString(R.string.clear)) { _, _ ->
                 prefs.clearSearchHistory()
                 showHome()

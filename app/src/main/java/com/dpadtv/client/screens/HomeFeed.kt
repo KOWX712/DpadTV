@@ -3,18 +3,17 @@ package com.dpadtv.client.screens
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.inputmethod.EditorInfo
 import android.widget.AbsListView
 import android.widget.BaseAdapter
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.PopupWindow
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.isNotEmpty
 import com.dpadtv.client.MainActivity
@@ -25,34 +24,30 @@ import com.dpadtv.client.data.DoubanItem
 import com.dpadtv.client.data.HomeBar
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.data.SourceConfig
-import com.dpadtv.client.ui.BRIGHTER_TEXT
-import com.dpadtv.client.ui.PosterHolder
-import com.dpadtv.client.ui.TAG_ACTIVE_TAB
-import com.dpadtv.client.ui.TEXT_COLOR
-import com.dpadtv.client.ui.Ui
-import com.dpadtv.client.ui.bindList
-import com.dpadtv.client.ui.bindPoster
-import com.dpadtv.client.ui.brandRow
-import com.dpadtv.client.ui.buildPoster
-import com.dpadtv.client.ui.button
-import com.dpadtv.client.ui.chip
+import com.dpadtv.client.databinding.DialogDescBinding
+import com.dpadtv.client.databinding.DialogQrPopupBinding
+import com.dpadtv.client.databinding.ItemHomeButtonBinding
+import com.dpadtv.client.databinding.ItemHomeButtonPrimaryBinding
+import com.dpadtv.client.databinding.ItemHomeChipActiveBinding
+import com.dpadtv.client.databinding.ItemHomeChipBinding
+import com.dpadtv.client.databinding.ItemHomeDividerBinding
+import com.dpadtv.client.databinding.ItemHomeEpisodeBinding
+import com.dpadtv.client.databinding.ItemHomeEpisodeWatchedBinding
+import com.dpadtv.client.databinding.ItemHomeNavTabActiveBinding
+import com.dpadtv.client.databinding.ItemHomeNavTabBinding
+import com.dpadtv.client.databinding.ItemPosterBinding
+import com.dpadtv.client.databinding.ItemTextRowBinding
+import com.dpadtv.client.databinding.ScreenDetailBinding
+import com.dpadtv.client.databinding.ScreenHomeSearchBinding
+import com.dpadtv.client.databinding.ScreenRecommendBinding
 import com.dpadtv.client.ui.dp
-import com.dpadtv.client.ui.field
 import com.dpadtv.client.ui.firstFocusable
-import com.dpadtv.client.ui.hScroll
-import com.dpadtv.client.ui.hintText
-import com.dpadtv.client.ui.navTab
-import com.dpadtv.client.ui.newGrid
-import com.dpadtv.client.ui.newList
-import com.dpadtv.client.ui.posterGrid
-import com.dpadtv.client.ui.roundClip
-import com.dpadtv.client.ui.screen
-import com.dpadtv.client.ui.sectionLabel
-import com.dpadtv.client.ui.topBar
 import com.dpadtv.client.util.QrAddServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+const val TAG_ACTIVE_TAB = "navTabActive"
 
 class HomeFeed(private val host: MainActivity) {
 
@@ -101,25 +96,16 @@ class HomeFeed(private val host: MainActivity) {
         // 否则 showAsDropDown 会按 0 宽高把二维码算到左上角
         anchor.post {
             if (searchQrServer !== server) return@post // 焦点已经离开，别弹过期的码
-            val qr = ImageView(host).apply {
-                setImageBitmap(bmp)
-                setBackgroundColor(Color.WHITE)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-            }
-            val box = LinearLayout(host).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(10), dp(10), dp(18), dp(8))
-                addView(qr, LinearLayout.LayoutParams(sizePx + dp(16), sizePx + dp(16)))
-                addView(TextView(host).apply {
-                    text = server.url
-                    textSize = 12f
-                    setTextColor(BRIGHTER_TEXT)
-                    setPadding(0, dp(6), 0, 0)
-                })
-            }
+            val popupBinding = DialogQrPopupBinding.inflate(layoutInflater)
+            popupBinding.qrPopupImage.setImageBitmap(bmp)
+            popupBinding.qrPopupImage.setBackgroundColor(Color.WHITE)
+            popupBinding.qrPopupImage.setPadding(dp(8), dp(8), dp(8), dp(8))
+            popupBinding.qrPopupRoot.setPadding(dp(10), dp(10), dp(18), dp(8))
+            popupBinding.qrPopupHint.text = server.url
+            popupBinding.qrPopupHint.textSize = 12f
+            popupBinding.qrPopupHint.setPadding(0, dp(6), 0, 0)
             PopupWindow(
-                box,
+                popupBinding.root,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 false, // 不抢焦点，遥控器焦点留在输入框
@@ -156,43 +142,34 @@ class HomeFeed(private val host: MainActivity) {
      */
     internal fun showHome(): Unit = host.run {
         currentScreen = "home"
-        val col = screen()
+        val binding = ScreenHomeSearchBinding.inflate(layoutInflater)
 
         // 顶栏：品牌 + 片源状态胶囊（点一下直接进片源管理）。
         // 原先这里是 logo 下面再加一行巨大的「搜索」标题 —— logo 已经说明这是哪，
         // 标题纯占地方；换成片源状态，顺手把「为什么搜不到」的常见原因摆到眼前
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(
-            brandRow(false), LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
-        )
         val enabledSources = prefs.sources().count { it.enabled }
-        header.addView(
-            chip(
-                if (enabledSources == 0) host.getString(R.string.no_sources_configured) else host.getString(
-                    R.string.enabled_sources_chip,
-                    enabledSources
-                ),
-            ) { showSources() })
-        col.addView(header)
+        binding.sourcesChip.text = if (enabledSources == 0)
+            getString(R.string.no_sources_configured)
+        else getString(R.string.enabled_sources_chip, enabledSources)
+        binding.sourcesChip.setOnClickListener { showSources() }
 
-        val searchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val keywordField = field(
-            host.getString(R.string.search_hint),
-            searchResults.searchDraft,
-            onFocusChanged = { hasFocus ->
-                if (hasFocus) showSearchQr(searchRow) else hideSearchQr()
-            },
-        )
+        val keywordField = binding.keywordField.root
         // 热门搜索是异步加载的，加载完会重建这一页；不保留草稿的话，
         // 用户正好在打字时输入会被清空（真机上很难受，也很难复现）
+        val draft = searchResults.searchDraft
+        if (draft.isNotEmpty()) {
+            keywordField.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    v: View, left: Int, top: Int, right: Int, bottom: Int,
+                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+                ) {
+                    v.removeOnLayoutChangeListener(this)
+                    (v as android.widget.EditText).setText(draft)
+                    v.setSelection(draft.length)
+                    v.scrollTo(0, 0)
+                }
+            })
+        }
         keywordField.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -202,16 +179,20 @@ class HomeFeed(private val host: MainActivity) {
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
         keywordField.imeOptions = EditorInfo.IME_ACTION_SEARCH
-        // 输入框占满剩余宽度：原先写死 580dp，低分辨率电视上会被搜索按钮挤出去
-        searchRow.addView(keywordField, LinearLayout.LayoutParams(0, dp(52), 1f))
-        searchRow.addView(
-            button(host.getString(R.string.search), primary = true) { doSearch(keywordField.text.toString()) },
-            // 和输入框同为 52dp：原先按钮 44dp，两个控件顶边错位，看着像没对齐
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(52),
-            ).apply { leftMargin = dp(10) },
-        )
-        col.addView(searchRow)
+        // 输入框聚焦：弹软键盘 + 起远程搜片二维码；失焦立刻收起
+        keywordField.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                keywordField.postDelayed({
+                    (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as?
+                            android.view.inputmethod.InputMethodManager)
+                        ?.showSoftInput(keywordField, 0)
+                }, 120)
+                showSearchQr(binding.searchRow)
+            } else {
+                hideSearchQr()
+            }
+        }
+        binding.searchButton.setOnClickListener { doSearch(keywordField.text.toString()) }
 
         // 热门搜索：遥控器打字太累，能直接点的就别让人输入。
         // 但原来「电影/剧集/综艺」各占一行标题 + 一行词（共 30 个），一个人一次只看得到
@@ -223,35 +204,34 @@ class HomeFeed(private val host: MainActivity) {
             .distinct()
             .take(12)
         if (hot.isNotEmpty()) {
-            col.addView(sectionLabel(host.getString(R.string.hot)))
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 0, 0, dp(6))
-            }
-            hot.forEach { title -> row.addView(chip(title) { doSearch(title) }) }
-            col.addView(hScroll(row))
+            binding.hotSection.root.text = getString(R.string.hot)
+            binding.hotSection.root.visibility = View.VISIBLE
+            binding.hotScroll.visibility = View.VISIBLE
+            hot.forEach { title -> inflateChip(binding.hotRow, title) { doSearch(title) } }
+        } else {
+            binding.hotSection.root.visibility = View.GONE
+            binding.hotScroll.visibility = View.GONE
         }
 
-        col.addView(sectionLabel(host.getString(R.string.recent_search)))
+        binding.recentSection.root.text = getString(R.string.recent_search)
         val history = prefs.searchHistory()
         if (history.isEmpty()) {
-            col.addView(hintText(host.getString(R.string.no_search_history)))
+            binding.emptyHistoryHint.root.text = getString(R.string.no_search_history)
+            binding.emptyHistoryHint.root.visibility = View.VISIBLE
+            binding.historyList.visibility = View.GONE
         } else {
+            binding.emptyHistoryHint.root.visibility = View.GONE
             // 清空历史是低频且不可撤销的操作，放在列表最后一行，
             // 不跟「搜索」抢主操作位（原先是搜索框旁边的一个按钮）
-            val listView = newList()
-            bindList(listView, history.map { it } + host.getString(R.string.clear_search_history), onItem = { idx ->
+            val listView = binding.historyList
+            listView.visibility = View.VISIBLE
+            bindHistoryList(listView, history.map { it } + getString(R.string.clear_search_history)) { idx ->
                 if (idx == history.size) {
                     confirmClearSearchHistory()
                 } else {
                     doSearch(history[idx])
                 }
-            })
-            col.addView(
-                listView, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-                )
-            )
+            }
         }
 
         keywordField.setOnEditorActionListener { _, actionId, _ ->
@@ -263,10 +243,92 @@ class HomeFeed(private val host: MainActivity) {
             }
         }
 
-        setScreen(col)
+        setScreen(binding.root)
         keywordField.requestFocus()
     }
 
+    /** 历史列表行：item_text_row  inflated from XML，保留 OK 键兜底 */
+    private fun bindHistoryList(
+        listView: ListView,
+        items: List<String>,
+        onItem: (Int) -> Unit,
+    ): Unit = host.run {
+        listView.adapter = object : BaseAdapter() {
+            override fun getCount() = items.size
+            override fun getItem(position: Int): Any = items[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = (convertView?.tag as? ItemTextRowBinding)
+                    ?: ItemTextRowBinding.inflate(layoutInflater, parent, false).also {
+                        it.root.tag = it
+                    }
+                row.root.text = items[position]
+                row.root.setOnClickListener { onItem(position) }
+                return row.root
+            }
+        }
+        listView.setOnItemClickListener { _, _, position, _ -> onItem(position) }
+        // 有些遥控器/模拟器的 OK 键不走 onItemClick，这里显式兜底，保证按下去一定有反应
+        listView.setOnKeyListener { v, keyCode, event ->
+            val isOk = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    keyCode == KeyEvent.KEYCODE_ENTER ||
+                    keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            if (event.action == KeyEvent.ACTION_DOWN && isOk) {
+                val pos = (v as ListView).selectedItemPosition
+                if (pos >= 0) {
+                    onItem(pos)
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        }
+    }
+
+    /** 顶部工具按钮：item_home_button.xml */
+    private fun addBarButton(container: ViewGroup, label: String, onClick: () -> Unit): Unit = host.run {
+        val btn = ItemHomeButtonBinding.inflate(layoutInflater, container, false).root
+        btn.text = label
+        btn.setOnClickListener { onClick() }
+        container.addView(btn)
+    }
+
+    /** 首页分类页签：选中态换一套样式并打上 TAG_ACTIVE_TAB */
+    private fun addNavTab(
+        container: ViewGroup,
+        label: String,
+        active: Boolean,
+        onClick: () -> Unit,
+    ): Unit = host.run {
+        val tab = if (active) {
+            ItemHomeNavTabActiveBinding.inflate(layoutInflater, container, false).root
+        } else {
+            ItemHomeNavTabBinding.inflate(layoutInflater, container, false).root
+        }
+        tab.text = label
+        if (active) tab.tag = TAG_ACTIVE_TAB
+        tab.setOnClickListener { onClick() }
+        container.addView(tab)
+    }
+
+    /** 热门词 / 来源胶囊 */
+    private fun inflateChip(
+        container: ViewGroup,
+        label: String,
+        active: Boolean = false,
+        onClick: () -> Unit,
+    ): Unit = host.run {
+        val chip = if (active) {
+            ItemHomeChipActiveBinding.inflate(layoutInflater, container, false).root
+        } else {
+            ItemHomeChipBinding.inflate(layoutInflater, container, false).root
+        }
+        chip.text = label
+        chip.setOnClickListener { onClick() }
+        container.addView(chip)
+    }
 
     internal fun openDetail(item: SearchItem): Unit = host.run {
         openItem = item
@@ -307,92 +369,53 @@ class HomeFeed(private val host: MainActivity) {
         val title = detail?.info?.title?.takeIf { it.isNotEmpty() } ?: item.name
         val coverUrl = detail?.info?.cover?.takeIf { it.isNotEmpty() } ?: item.pic
 
-        val col = screen(padH = 48, padV = 18)
-        col.addView(
-            topBar(
-                host.getString(R.string.detail),
-                back = { backFromDetail() },
-                tail = when {
-                    episodes.isNotEmpty() -> host.getString(R.string.episode_count, episodes.size)
-                    detailState == "loading" -> host.getString(R.string.loading)
-                    detailState == "error" -> host.getString(R.string.load_failed)
-                    else -> ""
-                },
-            )
-        )
+        val binding = ScreenDetailBinding.inflate(layoutInflater)
+        binding.detailBack.setOnClickListener { backFromDetail() }
+        binding.detailTail.text = when {
+            episodes.isNotEmpty() -> getString(R.string.episode_count, episodes.size)
+            detailState == "loading" -> getString(R.string.loading)
+            detailState == "error" -> getString(R.string.load_failed)
+            else -> ""
+        }
 
         // 封面 + 文字信息做成头部：电视上纯文字太干，有封面能一眼确认是不是要找的那部片
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4), 0, 0)
-        }
         // 很多电视盒子只有 540dp 高，头部每多占一行，选集网格就少一行。
         // 矮屏幕上简介收成 2 行、封面收窄，优先保证集数可见。
         val compact = resources.displayMetrics.heightPixels / resources.displayMetrics.density < 620f
         // 封面从 140×200 收到 108×154：窄一点才能把纵向空间让给选集网格
-        val cover = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Ui.SURFACE_HI)
-            roundClip(this)
+        val cover = binding.detailCover
+        cover.layoutParams.height = dp(if (compact) 132 else 154)
+        // 圆角靠 View 自身的 outline 裁剪：只给背景设圆角会被图片盖住
+        cover.clipToOutline = true
+        cover.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+            }
         }
-        header.addView(
-            cover,
-            LinearLayout.LayoutParams(dp(108), dp(if (compact) 132 else 154)),
-        )
-
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), 0, 0, 0)
-        }
-        info.addView(TextView(this).apply {
-            text = title
-            textSize = 25f
-            setTextColor(TEXT_COLOR)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
+        binding.detailInfoTitle.text = title
         // 元信息收成一行：年份 · 地区 · 状态 · 来源。集数在右上角，这里不重复
-        info.addView(TextView(this).apply {
-            text = listOfNotNull(
-                (detail?.info?.year ?: item.year).takeIf { it.isNotEmpty() },
-                detail?.info?.area?.takeIf { it.isNotEmpty() },
-                (detail?.info?.remarks ?: item.remarks).takeIf { it.isNotEmpty() },
-                item.sourceName.takeIf { it.isNotEmpty() },
-            ).joinToString("  ·  ").ifEmpty { " " }
-            textSize = 14f
-            setTextColor(Ui.TEXT_DIM)
-            setPadding(0, dp(8), 0, 0)
-        })
+        binding.detailInfoMeta.text = listOfNotNull(
+            (detail?.info?.year ?: item.year).takeIf { it.isNotEmpty() },
+            detail?.info?.area?.takeIf { it.isNotEmpty() },
+            (detail?.info?.remarks ?: item.remarks).takeIf { it.isNotEmpty() },
+            item.sourceName.takeIf { it.isNotEmpty() },
+        ).joinToString("  ·  ").ifEmpty { " " }
         val actor = detail?.info?.actor.orEmpty()
         val desc = stripHtml(detail?.info?.desc.orEmpty())
         if (actor.isNotEmpty()) {
-            info.addView(TextView(this).apply {
-                text = host.getString(R.string.starring, actor)
-                textSize = 13f
-                setTextColor(Ui.TEXT_FAINT)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, dp(6), 0, 0)
-            })
+            binding.detailActor.apply {
+                text = getString(R.string.starring, actor)
+                visibility = View.VISIBLE
+            }
         }
         if (desc.isNotEmpty()) {
-            info.addView(TextView(this).apply {
+            binding.detailDesc.apply {
                 text = desc
-                setTextColor(Ui.TEXT_DIM)
-                textSize = 14f
-                setLineSpacing(dp(5).toFloat(), 1f)
                 // 简介固定 2–3 行，全文走「简介」按钮的弹窗 —— 展开会顶掉选集网格
                 maxLines = if (compact) 2 else 3
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, dp(8), 0, 0)
-            })
+                visibility = View.VISIBLE
+            }
         }
-        header.addView(
-            info, LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
-        )
-        col.addView(header)
 
         if (coverUrl.isNotEmpty()) {
             imageLoader.load(coverUrl, dp(240), dp(350)) { bmp -> bmp?.let { cover.setImageBitmap(it) } }
@@ -408,40 +431,53 @@ class HomeFeed(private val host: MainActivity) {
         val watchedCount = episodes.count { prefs.progressOf(it) > 0 }
 
         /* ---- 操作行：继续观看 / 从头播放 / 简介 / 换源，一行放不下就横向滚动 ---- */
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(14), 0, 0)
-        }
         var primaryAction: View? = null
 
         if (episodes.isNotEmpty()) {
             val watchedAt = formatTime(lastWatched?.positionMs ?: 0L)
             val label = when {
                 resumeIndex >= 0 && episodes.size > 1 ->
-                    host.getString(R.string.resume_episode, resumeIndex + 1, watchedAt)
+                    getString(R.string.resume_episode, resumeIndex + 1, watchedAt)
 
-                resumeIndex >= 0 -> host.getString(R.string.resume_watch, watchedAt)
-                episodes.size == 1 -> host.getString(R.string.play)
-                else -> host.getString(R.string.play_from_first)
+                resumeIndex >= 0 -> getString(R.string.resume_watch, watchedAt)
+                episodes.size == 1 -> getString(R.string.play)
+                else -> getString(R.string.play_from_first)
             }
-            val playBtn = button(label, primary = true) {
-                playFromList(episodes, resumeIndex.coerceAtLeast(0), title, coverUrl)
+            val playBtn = ItemHomeButtonPrimaryBinding.inflate(
+                layoutInflater, binding.detailActions, false,
+            ).root.apply {
+                text = label
+                setOnClickListener {
+                    playFromList(episodes, resumeIndex.coerceAtLeast(0), title, coverUrl)
+                }
             }
             primaryAction = playBtn
-            actionRow.addView(playBtn)
+            binding.detailActions.addView(playBtn)
             // 有进度时给一个「从头开始」的出口，否则用户只能续播，没法重看
             if (resumeIndex >= 0) {
-                actionRow.addView(button(host.getString(R.string.play_from_start)) {
-                    playFromList(episodes, 0, title, coverUrl, fromStart = true)
-                })
+                val fromStart = ItemHomeButtonBinding.inflate(
+                    layoutInflater, binding.detailActions, false,
+                ).root.apply {
+                    text = getString(R.string.play_from_start)
+                    setOnClickListener {
+                        playFromList(episodes, 0, title, coverUrl, fromStart = true)
+                    }
+                }
+                binding.detailActions.addView(fromStart)
             }
         }
 
         if (desc.length > 90) {
-            actionRow.addView(button(host.getString(R.string.description)) { showDescDialog(title, desc) })
+            val descBtn = ItemHomeButtonBinding.inflate(
+                layoutInflater, binding.detailActions, false,
+            ).root.apply {
+                text = getString(R.string.description)
+                setOnClickListener { showDescDialog(title, desc) }
+            }
+            binding.detailActions.addView(descBtn)
         }
-        if (actionRow.isNotEmpty()) col.addView(hScroll(actionRow))
+        binding.detailActionsScroll.visibility =
+            if (binding.detailActions.childCount > 0) View.VISIBLE else View.GONE
 
         // 换源单独一行：这是这个 App 的核心操作（一个源挂了立刻换下一个），
         // 混在操作行里会被挤到屏幕外，用户根本发现不了。
@@ -449,113 +485,91 @@ class HomeFeed(private val host: MainActivity) {
             .filter { it.name == item.name }
             .distinctBy { it.sourceUrl }
         if (alternatives.size > 1) {
-            val sourceRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(10), 0, 0)
-            }
-            sourceRow.addView(TextView(this).apply {
-                text = host.getString(R.string.source_label)
-                textSize = 13f
-                setTextColor(Ui.TEXT_FAINT)
-                setPadding(0, 0, dp(12), 0)
-            })
+            binding.detailSourceScroll.visibility = View.VISIBLE
             alternatives.take(8).forEach { alt ->
                 val current = alt.sourceUrl == item.sourceUrl
-                sourceRow.addView(
-                    chip(
-                        (if (current) "● " else "") + alt.sourceName.ifEmpty { host.getString(R.string.source_label) },
-                        active = current,
-                    ) {
-                        if (!current) openDetail(alt)
-                    })
+                inflateChip(
+                    binding.detailSourceRow,
+                    (if (current) "● " else "") +
+                            alt.sourceName.ifEmpty { getString(R.string.source_label) },
+                    active = current,
+                ) {
+                    if (!current) openDetail(alt)
+                }
             }
-            col.addView(hScroll(sourceRow))
         }
 
         // 集数还没到（加载中 / 失败）：给状态和重试，不占选集网格的位置
         if (episodes.isEmpty()) {
-            col.addView(TextView(this).apply {
+            binding.detailStatus.apply {
                 text = when (detailState) {
-                    "loading" -> host.getString(R.string.loading_episodes)
-                    "error" -> host.getString(R.string.episodes_load_failed, detailError)
+                    "loading" -> getString(R.string.loading_episodes)
+                    "error" -> getString(R.string.episodes_load_failed, detailError)
                     else -> ""
                 }
-                textSize = 15f
-                setTextColor(if (detailState == "error") Ui.DANGER else Ui.TEXT_DIM)
-                setPadding(0, dp(18), 0, 0)
-            })
-            if (detailState == "error") {
-                val retry = button(host.getString(R.string.retry), primary = true) { openDetail(item) }
-                col.addView(
-                    retry, LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
-                    ).apply { topMargin = dp(10) })
-                if (primaryAction == null) primaryAction = retry
+                setTextColor(if (detailState == "error") getColor(R.color.danger) else getColor(R.color.text_dim))
+                visibility = View.VISIBLE
             }
-            setScreen(col, focusFirst = false)
-            col.post {
+            if (detailState == "error") {
+                binding.detailRetry.setOnClickListener { openDetail(item) }
+                binding.detailRetry.visibility = View.VISIBLE
+                if (primaryAction == null) primaryAction = binding.detailRetry
+            }
+            setScreen(binding.root, focusFirst = false)
+            binding.root.post {
                 // 没有主按钮时退回到第一个可聚焦控件（返回 / 来源），
                 // 否则整页没有焦点，遥控器按下去毫无反应
-                (primaryAction ?: firstFocusable(col))?.requestFocus()
+                (primaryAction ?: firstFocusable(binding.root))?.requestFocus()
             }
             return
         }
 
-        col.addView(sectionLabel(buildString {
-            append(host.getString(R.string.episodes_label, episodes.size))
-            if (watchedCount > 0) append(host.getString(R.string.watched_count, watchedCount))
-        }))
-
-        val epGrid = newGrid().apply {
-            numColumns = 8
-            horizontalSpacing = dp(6)
-            verticalSpacing = dp(6)
+        binding.episodeSection.root.text = buildString {
+            append(getString(R.string.episodes_label, episodes.size))
+            if (watchedCount > 0) append(getString(R.string.watched_count, watchedCount))
         }
+        binding.episodeSection.root.visibility = View.VISIBLE
+
+        val epGrid = binding.detailEpisodeGrid
+        epGrid.numColumns = 8
+        epGrid.horizontalSpacing = dp(6)
+        epGrid.verticalSpacing = dp(6)
+        epGrid.visibility = View.VISIBLE
         epGrid.adapter = object : BaseAdapter() {
             override fun getCount() = episodes.size
             override fun getItem(position: Int): Any = position
             override fun getItemId(position: Int) = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                // 外层留 3dp 边距，选中描边才有地方画（描边画在 item 边界，被不透明背景盖住就看不见了）
-                val box = (convertView as? FrameLayout) ?: FrameLayout(host).apply {
-                    setPadding(dp(3), dp(3), dp(3), dp(3))
-                    addView(
-                        TextView(host).apply {
-                            gravity = Gravity.CENTER
-                            textSize = 15f
-                            setPadding(dp(6), dp(11), dp(6), dp(11))
-                        }, FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        )
-                    )
+                val watched = prefs.progressOf(episodes[position]) > 0
+                val cell: View
+                val label: TextView
+                if (watched) {
+                    val vb = (convertView?.tag as? ItemHomeEpisodeWatchedBinding)
+                        ?: ItemHomeEpisodeWatchedBinding.inflate(layoutInflater, parent, false).also {
+                            it.root.tag = it
+                        }
+                    cell = vb.root
+                    label = vb.episodeNumberWatched
+                } else {
+                    val vb = (convertView?.tag as? ItemHomeEpisodeBinding)
+                        ?: ItemHomeEpisodeBinding.inflate(layoutInflater, parent, false).also {
+                            it.root.tag = it
+                        }
+                    cell = vb.root
+                    label = vb.episodeNumber
                 }
                 // 只写序号：8 列时「第 12 集」太宽，标题里已经写明这是选集
-                val tv = box.getChildAt(0) as TextView
-                val watched = prefs.progressOf(episodes[position]) > 0
-                tv.text = host.getString(R.string.episode_number, position + 1)
-                tv.setTextColor(if (watched) Ui.TEXT_FAINT else TEXT_COLOR)
-                tv.background = Ui.bg(
-                    host,
-                    if (watched) 0xFF10161F.toInt() else Ui.SURFACE,
-                    Ui.R_BTN,
-                )
-                return box
+                label.text = getString(R.string.episode_number, position + 1)
+                return cell
             }
         }
         epGrid.setOnItemClickListener { _, _, position, _ ->
             playFromList(episodes, position, title, coverUrl)
         }
-        col.addView(
-            epGrid, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        )
 
-        setScreen(col, focusFirst = false)
+        setScreen(binding.root, focusFirst = false)
         val target = primaryAction
-        col.post {
+        binding.root.post {
             // 默认焦点落在「继续观看」上，而不是左上角的返回键 ——
             // 否则一进详情页按 OK 就直接退回去了
             target?.requestFocus()
@@ -565,21 +579,13 @@ class HomeFeed(private val host: MainActivity) {
 
     /** 完整简介：详情页只留 3 行，全文放弹窗里，避免挤掉选集网格 */
     internal fun showDescDialog(title: String, text: String): Unit = host.run {
-        val box = ScrollView(this).apply {
-            setPadding(dp(24), dp(8), dp(24), dp(8))
-            addView(TextView(host).apply {
-                setText(text)
-                textSize = 15f
-                setTextColor(Ui.TEXT_DIM)
-                setLineSpacing(dp(6).toFloat(), 1f)
-            })
-        }
-        // 只接受 setView(View) / setView(Int) 两个重载；带四个内边距那个重载在新 SDK 里已不可见，
-        // 边距统一由上面 ScrollView 自己的 padding 负责
+        // 边距由共享 layout 里 TextView 自己的 padding 负责
+        val binding = DialogDescBinding.inflate(layoutInflater)
+        binding.descText.text = text
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setView(box)
-            .setPositiveButton(host.getString(R.string.close), null)
+            .setView(binding.root)
+            .setPositiveButton(getString(R.string.close), null)
             .show()
     }
 
@@ -662,30 +668,16 @@ class HomeFeed(private val host: MainActivity) {
             loadRecommend()
             return
         }
-        val col = screen()
-        val brandBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        brandBar.addView(
-            brandRow(),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        updateInfo.capsuleHost = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val binding = ScreenRecommendBinding.inflate(layoutInflater)
+
+        // 更新胶囊的宿主交给 UpdateInfo，后续检测结果回来时它自己就地刷新
+        updateInfo.capsuleHost = binding.brandCapsuleHost
         updateCapsule()?.let { updateInfo.capsuleHost?.addView(it) }
-        brandBar.addView(updateInfo.capsuleHost)
-        col.addView(brandBar)
 
         // 顶部按「分类」和「工具」分两组：
         // 分类用实心页签表示当前是哪一类，工具用按钮。原来 8 个按钮长得一模一样，
         // 既看不出选中了哪个分类，也分不清主次。
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val bar = binding.navBar
         val hiddenIds = prefs.homeBarHidden()
         // 老用户存的排序里没有后来新增的页签（比如动漫）：按默认顺序插回它该在的位置，
         // 不能直接补到末尾（那会变成「设置 动漫」这种怪顺序）
@@ -696,58 +688,50 @@ class HomeFeed(private val host: MainActivity) {
             val isCategory = id == "movie" || id == "tv" || id == "anime" || id == "show"
             // 分类组和工具组之间加一根竖线，视觉上分成两段
             if (!isCategory && !toolsDividerAdded && bar.isNotEmpty()) {
-                bar.addView(View(this).apply {
-                    setBackgroundColor(Ui.STROKE)
-                    layoutParams = LinearLayout.LayoutParams(
-                        dp(1), dp(20),
-                    ).apply {
-                        leftMargin = dp(6)
-                        rightMargin = dp(14)
-                    }
-                })
+                bar.addView(ItemHomeDividerBinding.inflate(layoutInflater, bar, false).root)
                 toolsDividerAdded = true
             }
             when (id) {
-                "movie" -> bar.addView(navTab(host.getString(R.string.movie), mediaType == "movie") {
-                    switchCategory("movie", host.getString(R.string.hot))
-                })
+                "movie" -> addNavTab(bar, getString(R.string.movie), mediaType == "movie") {
+                    switchCategory("movie", getString(R.string.hot))
+                }
 
-                "tv" -> bar.addView(navTab(host.getString(R.string.tv), mediaType == "tv") {
-                    switchCategory("tv", host.getString(R.string.hot))
-                })
+                "tv" -> addNavTab(bar, getString(R.string.tv), mediaType == "tv") {
+                    switchCategory("tv", getString(R.string.hot))
+                }
 
-                "anime" -> bar.addView(navTab(host.getString(R.string.anime), mediaType == "anime") {
-                    switchCategory("anime", host.getString(R.string.anime))
-                })
+                "anime" -> addNavTab(bar, getString(R.string.anime), mediaType == "anime") {
+                    switchCategory("anime", getString(R.string.anime))
+                }
 
-                "show" -> bar.addView(navTab(host.getString(R.string.show), mediaType == "show") {
-                    switchCategory("show", host.getString(R.string.show))
-                })
+                "show" -> addNavTab(bar, getString(R.string.show), mediaType == "show") {
+                    switchCategory("show", getString(R.string.show))
+                }
 
-                "search" -> bar.addView(button(host.getString(R.string.search)) { showHome() })
-                "live" -> bar.addView(button(host.getString(R.string.live)) {
+                "search" -> addBarButton(bar, getString(R.string.search)) { showHome() }
+                "live" -> addBarButton(bar, getString(R.string.live)) {
                     liveChannels = emptyList()
                     showLive()
-                })
+                }
 
-                "history" -> bar.addView(button(host.getString(R.string.resume)) { showHistoryCards() })
-                "sources" -> bar.addView(button(host.getString(R.string.source)) { showSources() })
-                "setup" -> bar.addView(button(host.getString(R.string.settings)) { showSetup() })
+                "history" -> addBarButton(bar, getString(R.string.resume)) { showHistoryCards() }
+                "sources" -> addBarButton(bar, getString(R.string.source)) { showSources() }
+                "setup" -> addBarButton(bar, getString(R.string.settings)) { showSetup() }
             }
         }
-        col.addView(hScroll(bar))
         homeBar = bar
 
         // 只保留「这一屏是什么」，去掉原来的「第 N 批 / 共 M 条」——那是调试信息
         val sectionName = when (mediaType) {
-            "show" -> host.getString(R.string.douban_show)
-            "anime" -> host.getString(R.string.douban_anime)
-            "tv" -> host.getString(R.string.douban_tv, recommendTag)
-            else -> host.getString(R.string.douban_movie, recommendTag)
+            "show" -> getString(R.string.douban_show)
+            "anime" -> getString(R.string.douban_anime)
+            "tv" -> getString(R.string.douban_tv, recommendTag)
+            else -> getString(R.string.douban_movie, recommendTag)
         }
-        col.addView(sectionLabel(host.getString(R.string.section_count, sectionName, recommendItems.size)))
+        binding.recommendSection.root.text =
+            getString(R.string.section_count, sectionName, recommendItems.size)
 
-        val grid = posterGrid(6).apply { setPadding(0, dp(8), 0, 0) }
+        val grid = binding.recommendGrid
         grid.adapter = recommendAdapter()
         if (pendingGridSelection >= 0) {
             grid.setSelection(pendingGridSelection)
@@ -799,13 +783,8 @@ class HomeFeed(private val host: MainActivity) {
         grid.setOnItemClickListener { _, _, pos, _ ->
             recommendItems.getOrNull(pos)?.let { doSearch(it.title) }
         }
-        col.addView(
-            grid, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        )
 
-        setScreen(col)
+        setScreen(binding.root)
         grid.requestFocus()
     }
 
@@ -824,16 +803,16 @@ class HomeFeed(private val host: MainActivity) {
         if (more && (isLoadingMore || noMoreRecommend)) return
         isLoadingMore = true
         val page = if (more) recommendPage + 1 else 0
-        runApi(if (more) host.getString(R.string.loading_more) else host.getString(R.string.loading_recommend), {
+        runApi(if (more) getString(R.string.loading_more) else getString(R.string.loading_recommend), {
             api.douban(mediaType, recommendTag, page * 48, 48)
         }, { items ->
             isLoadingMore = false
             if (items.isEmpty()) {
                 if (more) {
                     noMoreRecommend = true
-                    toast(host.getString(R.string.no_more))
+                    toast(getString(R.string.no_more))
                 } else {
-                    toast(host.getString(R.string.recommend_fallback))
+                    toast(getString(R.string.recommend_fallback))
                     showHome()
                 }
             } else {
@@ -846,7 +825,10 @@ class HomeFeed(private val host: MainActivity) {
         })
     }
 
-    /** 首页海报：与搜索结果、继续观看共用 buildPoster，三处观感一致 */
+    /**
+     * 首页海报：与搜索结果、继续观看共用 item_poster，三处观感一致。
+     * ViewBuilders 移除后由本页自持绑定逻辑。
+     */
     internal fun recommendAdapter(): BaseAdapter = host.run {
         object : BaseAdapter() {
             override fun getCount() = recommendItems.size
@@ -854,13 +836,47 @@ class HomeFeed(private val host: MainActivity) {
             override fun getItemId(position: Int) = position.toLong()
 
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val holder = (convertView?.tag as? PosterHolder) ?: buildPoster()
+                val itemBinding = (convertView?.tag as? ItemPosterBinding)
+                    ?: ItemPosterBinding.inflate(layoutInflater, parent, false).also {
+                        it.posterCell.tag = it
+                    }
                 val item = recommendItems[position]
                 // 评分从标题里挪到封面角标：标题只放片名，扫读时不再被 ★8.7 打断
-                bindPoster(holder, item.cover, item.title, rating = item.rating)
-                holder.cell.setOnClickListener { doSearch(item.title) }
-                return holder.cell
+                bindRecommendPoster(itemBinding, item.cover, item.title, rating = item.rating)
+                itemBinding.posterCell.setOnClickListener { doSearch(item.title) }
+                return itemBinding.posterCell
             }
+        }
+    }
+
+    private fun bindRecommendPoster(
+        binding: ItemPosterBinding,
+        cover: String,
+        title: String,
+        meta: String = "",
+        rating: String = "",
+    ): Unit = host.run {
+        binding.posterTitle.text = title
+        binding.posterMeta.text = meta
+        binding.posterMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+        if (rating.isEmpty()) {
+            binding.posterBadge.visibility = View.GONE
+        } else {
+            binding.posterBadge.text = getString(R.string.rating_badge, rating)
+            binding.posterBadge.visibility = View.VISIBLE
+        }
+        // 复用时要校验 URL，否则快速滚动会把上一张图贴到新卡片上
+        binding.posterImg.tag = cover
+        binding.posterImg.setImageBitmap(null)
+        // 圆角必须裁图片本身，只给背景设圆角会被图盖住
+        binding.posterImg.clipToOutline = true
+        binding.posterImg.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+            }
+        }
+        imageLoader.load(cover, dp(200), dp(300)) { bmp ->
+            if (binding.posterImg.tag == cover) binding.posterImg.setImageBitmap(bmp)
         }
     }
 

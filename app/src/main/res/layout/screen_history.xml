@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/pad_h"
+    android:paddingTop="@dimen/pad_v"
+    android:paddingRight="@dimen/pad_h"
+    android:paddingBottom="@dimen/pad_v">
+
+    <!-- topBar: back + title + count -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp">
+
+        <Button
+            android:id="@+id/topBack"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginRight="8dp"
+            android:text="@string/back"
+            android:textAllCaps="false" />
+
+        <TextView
+            android:id="@+id/topTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingLeft="14dp"
+            android:singleLine="true"
+            android:text="@string/continue_watching"
+            android:textColor="@color/text"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/topCount"
+            style="@style/Text.Faint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <!-- 空历史提示：非空时隐藏 -->
+    <TextView
+        android:id="@+id/hintText"
+        style="@style/Text.Hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <!-- 分组小标题（component_section_label 同款样式） -->
+    <TextView
+        android:id="@+id/sectionLabel"
+        style="@style/Text.Section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/history_hint" />
+
+    <GridView
+        android:id="@+id/historyGrid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:horizontalSpacing="@dimen/poster_grid_h_spacing"
+        android:listSelector="@drawable/list_selector"
+        android:numColumns="6"
+        android:paddingTop="4dp"
+        android:verticalSpacing="@dimen/poster_grid_v_spacing" />
+
+    <Button
+        android:id="@+id/clearHistory"
+        style="@style/Control.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/control_height"
+        android:layout_marginTop="@dimen/gap_s"
+        android:text="@string/clear_history"
+        android:textAllCaps="false" />
+</LinearLayout>

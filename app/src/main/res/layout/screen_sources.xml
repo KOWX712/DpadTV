@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 片源管理：顶栏统计 + 高频操作 + 片源卡片列表 + 独立的直播源入口 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sourcesRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="40dp"
+    android:paddingTop="20dp"
+    android:paddingRight="40dp"
+    android:paddingBottom="20dp">
+
+    <!-- topBar(host.getString(R.string.source_management), back, tail) -->
+    <LinearLayout
+        android:id="@+id/sourcesTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp">
+
+        <Button
+            android:id="@+id/sourcesBack"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginEnd="8dp"
+            android:text="@string/back"
+            android:textAllCaps="false" />
+
+        <TextView
+            android:id="@+id/sourcesTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="14dp"
+            android:singleLine="true"
+            android:text="@string/source_management"
+            android:textColor="@color/text"
+            android:textSize="19sp" />
+
+        <!-- 全部测试结束后原地改这里的文字，不重建页面 -->
+        <TextView
+            android:id="@+id/sourcesTail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_faint"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 高频操作：添加 / 全部测试 / 更多（批量操作收进更多菜单） -->
+    <HorizontalScrollView
+        android:id="@+id/sourcesBarScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/sourcesAdd"
+                style="@style/Control.Button.Primary"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/add_source"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/sourcesTestAll"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/test_all"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/sourcesMore"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/more"
+                android:textAllCaps="false" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/sourcesHint"
+        style="@style/Text.Hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <!-- 空状态：只解释片源是什么，真正的入口是上面的「添加片源」 -->
+    <LinearLayout
+        android:id="@+id/sourcesEmptyCard"
+        style="@style/Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingLeft="24dp"
+        android:paddingTop="20dp"
+        android:paddingRight="24dp"
+        android:paddingBottom="20dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/sourcesEmptyTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/no_sources"
+            android:textColor="@color/text"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/sourcesEmptyBody"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="4dp"
+            android:lineSpacingMultiplier="1.0"
+            android:paddingTop="10dp"
+            android:text="@string/sources_explanation"
+            android:textColor="@color/text_dim"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- 空状态下把下面的「直播源」推到底部；有片源时由列表占满剩余空间 -->
+    <View
+        android:id="@+id/sourcesSpacer"
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <ListView
+        android:id="@+id/sourcesList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:listSelector="@drawable/list_selector"
+        android:visibility="gone" />
+
+    <!-- 直播源是另一套数据，固定成独立的一行 -->
+    <LinearLayout
+        android:id="@+id/sourcesLiveCard"
+        style="@style/Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <include
+            android:id="@+id/liveSourceRow"
+            layout="@layout/component_setting_row" />
+    </LinearLayout>
+</LinearLayout>

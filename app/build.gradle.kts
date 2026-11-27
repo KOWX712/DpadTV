@@ -66,6 +66,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        viewBinding = true
     }
 
     // 加 -Pdpadtv.release=true 构建就不带"测试版"字样；平时构建默认是测试版

@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/liveRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/pad_h"
+    android:paddingTop="20dp"
+    android:paddingRight="@dimen/pad_h"
+    android:paddingBottom="@dimen/gap_m">
+
+    <!-- 顶栏：返回 + 页面名 + 计数 -->
+    <LinearLayout
+        android:id="@+id/liveTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp">
+
+        <Button
+            android:id="@+id/liveBack"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginEnd="8dp"
+            android:text="@string/back"
+            android:textAllCaps="false" />
+
+        <TextView
+            android:id="@+id/liveTitle"
+            style="@style/Text.Body"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingLeft="14dp"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/liveTail"
+            style="@style/Text.Faint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <!-- 操作条：横向可滚动，按钮按当前模式显示/隐藏 -->
+    <HorizontalScrollView
+        android:id="@+id/liveBarScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/liveButtonBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnBackToChannels"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/back_to_channels"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnSource"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnAddSource"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/add_live_source"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnDelete"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/delete"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnGroup"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnFavorites"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/btnProbe"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:text="@string/probe"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/btnOnlyAlive"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/liveHint"
+        style="@style/Text.Hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <ListView
+        android:id="@+id/liveList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/transparent"
+        android:divider="@color/stroke"
+        android:dividerHeight="@dimen/divider_height"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:listSelector="@drawable/list_selector" />
+</LinearLayout>

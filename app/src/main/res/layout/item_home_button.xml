@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页工具栏/操作行的普通按钮（button(primary = false) 的 XML 等价物） -->
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeButton"
+    style="@style/Control.Button"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/control_height"
+    android:layout_marginEnd="8dp"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:textAllCaps="false" />

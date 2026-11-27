@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settingRow"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/setting_row_height"
+    android:background="@drawable/bg_setting_row"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="20dp"
+    android:paddingRight="20dp">
+
+    <TextView
+        android:id="@+id/rowTitle"
+        style="@style/Text.Body"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/rowValue"
+        style="@style/Text.Dim"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxWidth="@dimen/poster_meta_max_width"
+        android:paddingLeft="12dp"
+        android:paddingRight="10dp" />
+
+    <TextView
+        android:id="@+id/rowArrow"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="›"
+        android:textColor="@color/text_faint"
+        android:textSize="20sp" />
+</LinearLayout>

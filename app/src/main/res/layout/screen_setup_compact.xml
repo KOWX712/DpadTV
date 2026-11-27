@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置页（已连接服务器时的紧凑版）：整页可滚动 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/setupScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:id="@+id/setupContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="48dp"
+        android:paddingTop="24dp"
+        android:paddingRight="48dp"
+        android:paddingBottom="24dp">
+
+        <include layout="@layout/component_brand_row" />
+
+        <TextView
+            android:id="@+id/setupTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="2dp"
+            android:text="@string/settings"
+            android:textColor="@color/text"
+            android:textSize="24sp" />
+
+        <TextView
+            android:id="@+id/setupServerUrl"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:paddingBottom="2dp"
+            android:textColor="@color/text_faint"
+            android:textSize="13sp" />
+
+        <!-- 内容 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            style="@style/Text.Section"
+            android:text="@string/content_section" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/rowSources"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/rowLive"
+                layout="@layout/component_setting_row" />
+        </LinearLayout>
+
+        <!-- 播放 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            style="@style/Text.Section"
+            android:text="@string/playback_section" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/rowPlayback"
+                layout="@layout/component_setting_row" />
+        </LinearLayout>
+
+        <!-- 界面 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            style="@style/Text.Section"
+            android:text="@string/interface_section" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/rowHomeBar"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/rowUpdateBanner"
+                layout="@layout/component_setting_row" />
+        </LinearLayout>
+
+        <!-- 服务器 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            style="@style/Text.Section"
+            android:text="@string/server_section" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/rowServerAddress"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/rowClearCache"
+                layout="@layout/component_setting_row" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/setupHome"
+            style="@style/Control.Button.Primary"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginTop="20dp"
+            android:text="@string/back_home" />
+
+        <!-- githubFooter() 返回的 TextView 在此占位容器中就地替换 -->
+        <LinearLayout
+            android:id="@+id/setupFooterHost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

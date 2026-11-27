@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fileRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="40dp"
+    android:paddingTop="20dp"
+    android:paddingRight="40dp"
+    android:paddingBottom="16dp">
+
+    <!-- topBar(select_file, back = { showSources() }) -->
+    <LinearLayout
+        android:id="@+id/fileTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp">
+
+        <Button
+            android:id="@+id/fileBack"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginRight="8dp"
+            android:text="@string/back" />
+
+        <TextView
+            android:id="@+id/fileTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingLeft="14dp"
+            android:singleLine="true"
+            android:text="@string/select_file"
+            android:textColor="@color/text"
+            android:textSize="19sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/filePath"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="6dp"
+        android:textColor="@color/text_faint"
+        android:textSize="13sp" />
+
+    <!-- hScroll(bar)：容器自己不抢焦点，焦点先给按钮 -->
+    <HorizontalScrollView
+        android:id="@+id/fileBarScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/fileButtonBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/fileSdcard"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginRight="8dp"
+                android:text="@string/path_sdcard" />
+
+            <Button
+                android:id="@+id/fileStorage"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginRight="8dp"
+                android:text="@string/path_storage" />
+
+            <Button
+                android:id="@+id/fileAutoFind"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginRight="8dp"
+                android:text="@string/auto_find" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/fileEmptyHint"
+        style="@style/Text.Hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/empty_dir"
+        android:visibility="gone" />
+
+    <ListView
+        android:id="@+id/fileList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@color/stroke"
+        android:dividerHeight="@dimen/divider_height"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:listSelector="@drawable/list_selector"
+        android:visibility="gone" />
+</LinearLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 热门词 / 来源胶囊（未选中态） -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeChip"
+    style="@style/Control.Chip"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/chip_height"
+    android:layout_marginEnd="8dp"
+    android:focusable="true"
+    android:focusableInTouchMode="true" />

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/playContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg"
+        android:orientation="vertical"
+        android:paddingLeft="48dp"
+        android:paddingTop="22dp"
+        android:paddingRight="48dp"
+        android:paddingBottom="22dp">
+
+        <!-- 二级页顶栏：返回 + 页面名 -->
+        <LinearLayout
+            android:id="@+id/topBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="12dp">
+
+            <Button
+                android:id="@+id/topBackButton"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginRight="8dp"
+                android:text="@string/back"
+                android:textAllCaps="false" />
+
+            <TextView
+                android:id="@+id/topBarTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingLeft="14dp"
+                android:singleLine="true"
+                android:text="@string/playback_settings"
+                android:textColor="@color/text"
+                android:textSize="19sp" />
+        </LinearLayout>
+
+        <include
+            android:id="@+id/hintText"
+            layout="@layout/component_hint" />
+
+        <LinearLayout
+            android:id="@+id/settingsCard"
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/seekStepRow"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/autoNextRow"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/rememberProgressRow"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/resumePositionRow"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/decodeModeRow"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
+                android:id="@+id/cacheLimitRow"
+                layout="@layout/component_setting_row" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/backSettingsButton"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginTop="20dp"
+            android:text="@string/back_settings"
+            android:textAllCaps="false" />
+
+    </LinearLayout>
+</ScrollView>

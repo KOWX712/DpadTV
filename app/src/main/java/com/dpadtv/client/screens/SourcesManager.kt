@@ -1,12 +1,14 @@
 package com.dpadtv.client.screens
 
 import android.app.AlertDialog
-import android.view.Gravity
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
-import android.widget.LinearLayout
+import android.widget.EditText
 import android.widget.ListView
 import android.widget.TextView
 import androidx.core.graphics.createBitmap
@@ -14,21 +16,12 @@ import androidx.core.graphics.set
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
 import com.dpadtv.client.data.SourceConfig
-import com.dpadtv.client.ui.ACCENT
-import com.dpadtv.client.ui.INK
-import com.dpadtv.client.ui.TEXT_COLOR
-import com.dpadtv.client.ui.Ui
-import com.dpadtv.client.ui.button
-import com.dpadtv.client.ui.card
-import com.dpadtv.client.ui.dp
-import com.dpadtv.client.ui.field
-import com.dpadtv.client.ui.hScroll
-import com.dpadtv.client.ui.hintText
-import com.dpadtv.client.ui.newList
-import com.dpadtv.client.ui.screen
-import com.dpadtv.client.ui.sectionLabel
-import com.dpadtv.client.ui.settingRow
-import com.dpadtv.client.ui.topBar
+import com.dpadtv.client.databinding.DialogEditSourceBinding
+import com.dpadtv.client.databinding.ItemAddOptionRowBinding
+import com.dpadtv.client.databinding.ItemSourceRowBinding
+import com.dpadtv.client.databinding.ScreenAddSourceBinding
+import com.dpadtv.client.databinding.ScreenManualAddBinding
+import com.dpadtv.client.databinding.ScreenSourcesBinding
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -93,6 +86,48 @@ class SourcesManager(private val host: MainActivity) {
             }
     }.getOrNull()
 
+    /**
+     * 输入框的初始文字必须等第一次布局完成后再写入：
+     * 首次布局前宽度是 0，此时 setText 会算出横向滚动偏移，撑开后开头字符会被裁掉。
+     * bg_field 的状态选择器负责焦点视觉，这里只补回键盘弹出这一行为。
+     */
+    private fun prepareField(input: EditText, hint: String, value: String = "") = host.run {
+        input.setHint(hint)
+        if (value.isNotEmpty()) {
+            input.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    v: View, left: Int, top: Int, right: Int, bottom: Int,
+                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+                ) {
+                    v.removeOnLayoutChangeListener(this)
+                    (v as EditText).setText(value)
+                    v.setSelection(value.length)
+                    v.scrollTo(0, 0)
+                }
+            })
+        }
+        input.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                input.postDelayed({
+                    (host.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                        ?.showSoftInput(input, 0)
+                }, 120)
+            }
+        }
+    }
+
+    /**
+     * 列表焦点环：selector 由 XML 的 @drawable/list_selector 提供，
+     * 这里只保留原 newList() 的行为 —— 失焦时把 drawable alpha 归零，且 setSelector 不重排。
+     */
+    private fun attachListFocusRing(listView: ListView) = host.run {
+        val ring = listView.selector
+        listView.setOnFocusChangeListener { v, hasFocus ->
+            ring.alpha = if (hasFocus) 255 else 0
+            v.invalidate()
+        }
+    }
+
     /** 片源管理：列表为主，导入走独立页面；每条可编辑/停用/移动/测试/删除 */
     internal fun showSources(): Unit = host.run {
         // 每次真正进入片源页都丢掉未提交的移动：返回或从别处进来，都不该带着半截顺序
@@ -118,37 +153,26 @@ class SourcesManager(private val host: MainActivity) {
         sourcesAdapter = null
         sourcesTail = null
 
-        val col = screen(padH = 40, padV = 20)
-        // 返回目标取决于从哪进来的：设置页进来回设置，首页进来回首页
-        val top = topBar(
-            host.getString(R.string.source_management),
-            back = { if (sourcesOrigin == "setup") showSetup() else showRecommend() },
-            tail = sourcesTailText(),
-        )
-        col.addView(top)
+        val binding = ScreenSourcesBinding.inflate(layoutInflater)
+        binding.sourcesBack.setOnClickListener { if (sourcesOrigin == "setup") showSetup() else showRecommend() }
+        binding.sourcesTail.text = sourcesTailText()
         // 统计文字要在「全部测试」结束后原地更新，所以把 tail 那个 TextView 记下来
-        sourcesTail = top.getChildAt(top.childCount - 1) as? TextView
+        sourcesTail = binding.sourcesTail
 
         // 只保留两个高频动作（添加 / 全部测试）；「全部启用 / 停用 / 清空」这类批量操作
         // 平时不用、误按代价大，收进「更多」菜单，避免顶部又变回一排等权按钮
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button(host.getString(R.string.add_source), primary = true) { showAddSource() })
-        bar.addView(button(host.getString(R.string.test_all)) { runAllSourceTests() })
-        bar.addView(button(host.getString(R.string.more)) { sourceBulkActions() })
-        col.addView(hScroll(bar))
-        col.addView(
-            hintText(host.getString(if (movingSource != null) R.string.move_hint else R.string.sources_hint))
-        )
+        binding.sourcesAdd.setOnClickListener { showAddSource() }
+        binding.sourcesTestAll.setOnClickListener { runAllSourceTests() }
+        binding.sourcesMore.setOnClickListener { sourceBulkActions() }
+        binding.sourcesHint.text =
+            host.getString(if (movingSource != null) R.string.move_hint else R.string.sources_hint)
 
         if (sources.isEmpty()) {
-            col.addView(emptySourcesCard())
-            // 占位把下面的「直播源」推到底部，空状态才不会孤零零浮在屏幕中间
-            col.addView(View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
-            })
+            emptySourcesCard(binding)
         } else {
-            // 每行是带底色描边的卡片，不需要分割线
-            val listView = newList(dividers = false)
+            binding.sourcesList.visibility = View.VISIBLE
+            val listView = binding.sourcesList
+            attachListFocusRing(listView)
             listView.adapter = object : BaseAdapter() {
                 override fun getCount(): Int = sources.size
 
@@ -156,17 +180,8 @@ class SourcesManager(private val host: MainActivity) {
 
                 override fun getItemId(position: Int): Long = position.toLong()
 
-                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                    // 外层留 3dp 缝：相邻卡片要能看出边界，焦点框也才有地方画
-                    val wrap = (convertView as? LinearLayout)
-                        ?: LinearLayout(host).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(dp(3), dp(3), dp(3), dp(3))
-                        }
-                    wrap.removeAllViews()
-                    wrap.addView(sourceRow(sources[position], position))
-                    return wrap
-                }
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                    sourceRow(sources[position], position, convertView)
             }
             listView.setOnItemClickListener { _, _, position, _ ->
                 // 移动中触屏点击也当作落位，别弹出操作菜单打断连续移动
@@ -230,29 +245,20 @@ class SourcesManager(private val host: MainActivity) {
                     else -> false
                 }
             }
-            col.addView(
-                listView, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-                )
-            )
             sourcesList = listView
             sourcesAdapter = listView.adapter as BaseAdapter
         }
 
         // 直播源是另一套数据（M3U 订阅），原先混在片源列表末尾，容易被当成「第 N 个片源」，
         // 而且片源一多就被挤到屏幕外。独立成一行，位置固定、语义也清楚。
-        col.addView(card().apply {
-            addView(
-                settingRow(
-                    host.getString(R.string.live_source),
-                    host.getString(R.string.live_subscriptions, prefs.liveUrls().size)
-                ) { showLive() })
-        })
+        binding.liveSourceRow.rowTitle.text = host.getString(R.string.live_source)
+        binding.liveSourceRow.rowValue.text = host.getString(R.string.live_subscriptions, prefs.liveUrls().size)
+        binding.liveSourceRow.settingRow.setOnClickListener { showLive() }
 
         val focusRow = pendingSourceFocus
         pendingSourceFocus = null
         // 有指定行时不要走「聚焦第一个控件」的兜底，否则会先落到「返回」再被我们抢回来
-        setScreen(col, focusFirst = focusRow == null)
+        setScreen(binding.root, focusFirst = focusRow == null)
         val lv = sourcesList
         if (focusRow != null && lv != null) {
             lv.post {
@@ -282,96 +288,60 @@ class SourcesManager(private val host: MainActivity) {
      * 拿到的条目数，它既不是片库大小、也不等于实际能搜到多少（实测：某源搜「我」有 100 条，
      * 测试却返回 0），挂在状态后面只会让人误判。原文案还一度把它当毫秒显示成「可用 · 320ms」。
      */
-    private fun sourceRow(s: SourceConfig, index: Int): LinearLayout = host.run {
+    private fun sourceRow(s: SourceConfig, index: Int, reuse: View? = null): View = host.run {
+        val row = reuse?.let { ItemSourceRowBinding.bind(it) }
+            ?: ItemSourceRowBinding.inflate(layoutInflater)
         val isMoving = movingSource == index
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = Ui.bg(
-                host, Ui.SURFACE, Ui.R_CARD, 0,
-                if (isMoving) 2 else 1, if (isMoving) ACCENT else Ui.STROKE,
-            )
+        // 移动中的行用 2dp 强调色描边标出来；复用时也要恢复普通行的卡片背景
+        if (isMoving) {
+            row.sourceRow.background = GradientDrawable().apply {
+                setColor(host.getColor(R.color.surface))
+                cornerRadius = host.resources.getDimension(R.dimen.r_card)
+                setStroke(
+                    host.resources.getDimensionPixelSize(R.dimen.focus_stroke),
+                    host.getColor(R.color.accent),
+                )
+            }
+        } else {
+            row.sourceRow.setBackgroundResource(R.drawable.bg_source_row)
         }
-        row.addView(TextView(this).apply {
-            text = host.getString(R.string.index_number, index + 1)
-            textSize = 13f
-            setTextColor(Ui.TEXT_FAINT)
-            setPadding(0, 0, dp(14), 0)
-        })
+
+        row.sourceIndex.text = host.getString(R.string.index_number, index + 1)
 
         val name = s.name.ifEmpty { labelOf(s.url) }
-        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(TextView(this).apply {
-            text = if (isMoving) host.getString(R.string.name_moving, name) else name
-            textSize = 16f
-            setTextColor(if (s.enabled) TEXT_COLOR else Ui.TEXT_FAINT)
-            isSingleLine = true
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        texts.addView(TextView(this).apply {
-            text = s.url
-            textSize = 12f
-            setTextColor(Ui.TEXT_FAINT)
-            isSingleLine = true
-            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-            setPadding(0, dp(2), 0, 0)
-        })
-        row.addView(
-            texts, LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
+        row.sourceName.text = if (isMoving) host.getString(R.string.name_moving, name) else name
+        row.sourceName.setTextColor(
+            if (s.enabled) host.getColor(R.color.text) else host.getColor(R.color.text_faint)
         )
+        row.sourceUrl.text = s.url
 
         val r = prefs.sourceTest(s.url)
-        val label = when {
+        row.sourceStatus.text = when {
             testingUrls.contains(s.url) -> host.getString(R.string.testing)
             !s.enabled -> host.getString(R.string.disabled)
             r == null -> host.getString(R.string.untested)
             r.first -> host.getString(R.string.available)
             else -> host.getString(R.string.unavailable)
         }
-        val color = when {
-            testingUrls.contains(s.url) -> ACCENT
-            !s.enabled -> Ui.TEXT_FAINT
-            r == null -> Ui.TEXT_DIM
-            r.first -> Ui.OK
-            else -> Ui.DANGER
-        }
-        row.addView(TextView(this).apply {
-            text = label
-            textSize = 13f
-            setTextColor(color)
-            setPadding(dp(16), 0, 0, 0)
-        })
+        row.sourceStatus.setTextColor(
+            when {
+                testingUrls.contains(s.url) -> host.getColor(R.color.accent)
+                !s.enabled -> host.getColor(R.color.text_faint)
+                r == null -> host.getColor(R.color.text_dim)
+                r.first -> host.getColor(R.color.ok)
+                else -> host.getColor(R.color.danger)
+            }
+        )
         // 停用的整行压暗：比只在右侧写「已停用」更快扫出来
-        if (!s.enabled) row.alpha = 0.55f
-        row
+        row.root.alpha = if (s.enabled) 1f else 0.55f
+        row.root
     }
 
-    /** 空状态：与其给一张空白列表，不如把「下一步点哪」直接摆出来 */
-    /**
-     * 空状态：只解释「片源是什么」。
-     *
-     * 不再放「从服务器同步 / 手动添加」两个按钮 —— 服务端不一定配了 DEFAULT_SOURCES，
-     * 把人往那条路上引经常扑空；真正的入口是顶栏那个「添加片源」，六种方式都在里面。
-     */
-    private fun emptySourcesCard(): LinearLayout = host.run {
-        card().apply {
-            setPadding(dp(24), dp(20), dp(24), dp(20))
-            addView(TextView(host).apply {
-                text = host.getString(R.string.no_sources)
-                setTextColor(TEXT_COLOR)
-                textSize = 19f
-            })
-            addView(TextView(host).apply {
-                text = host.getString(R.string.sources_explanation)
-                setTextColor(Ui.TEXT_DIM)
-                textSize = 14f
-                setLineSpacing(dp(4).toFloat(), 1f)
-                setPadding(0, dp(10), 0, 0)
-            })
-        }
+    /** 空状态卡片（已移到 screen_sources.xml）：与其给一张空白列表，不如把下一步摆出来 */
+    private fun emptySourcesCard(binding: ScreenSourcesBinding) = host.run {
+        binding.sourcesEmptyCard.visibility = View.VISIBLE
+        binding.sourcesSpacer.visibility = View.VISIBLE
+        binding.sourcesList.visibility = View.GONE
     }
 
     /** 批量操作：平时用不到，但不给入口就只能一个个点 */
@@ -560,20 +530,17 @@ class SourcesManager(private val host: MainActivity) {
 
     private fun editSourceField(index: Int, name: Boolean): Unit = host.run {
         val item = prefs.sources().getOrNull(index) ?: return@run
-        val input = field(
+        val binding = DialogEditSourceBinding.inflate(layoutInflater)
+        prepareField(
+            binding.editField.root,
             if (name) host.getString(R.string.name) else host.getString(R.string.edit_source_url_hint),
             if (name) item.name else item.url,
         )
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(12), dp(24), 0)
-        }
-        box.addView(input)
         AlertDialog.Builder(this)
             .setTitle(if (name) host.getString(R.string.source_name) else host.getString(R.string.source_address))
-            .setView(box)
+            .setView(binding.root)
             .setPositiveButton(host.getString(R.string.save)) { _, _ ->
-                val v = input.text.toString().trim()
+                val v = binding.editField.root.text.toString().trim()
                 if (v.isNotEmpty()) {
                     val list = prefs.sources()
                     if (index in list.indices) {
@@ -635,11 +602,18 @@ class SourcesManager(private val host: MainActivity) {
         }
         // 不可用时角标也跟着走灰底，否则亮蓝色标签贴在暗行上会更刺眼
         if (usable) {
-            badge.background = Ui.bg(this, Ui.ACCENT, 6)
-            badge.setTextColor(INK)
+            badge.setBackgroundResource(R.drawable.bg_badge)
+            badge.setTextColor(host.getColor(R.color.ink))
         } else {
-            badge.background = Ui.bg(this, Ui.SURFACE_HI, 6, 0, 1, Ui.STROKE)
-            badge.setTextColor(Ui.TEXT_FAINT)
+            badge.background = GradientDrawable().apply {
+                setColor(host.getColor(R.color.surface_hi))
+                cornerRadius = host.resources.getDimension(R.dimen.r_badge)
+                setStroke(
+                    host.resources.getDimensionPixelSize(R.dimen.card_stroke),
+                    host.getColor(R.color.stroke),
+                )
+            }
+            badge.setTextColor(host.getColor(R.color.text_faint))
         }
         row.alpha = if (usable) 1f else 0.45f
         row.isEnabled = usable
@@ -706,13 +680,13 @@ class SourcesManager(private val host: MainActivity) {
         serverSyncRow = null
         serverSyncBadge = null
 
-        val col = screen(padH = 48, padV = 22)
-        col.addView(topBar(host.getString(R.string.add_source), back = { showSources() }))
-        col.addView(hintText(host.getString(R.string.add_source_hint)))
+        val binding = ScreenAddSourceBinding.inflate(layoutInflater)
+        binding.addSourceBack.setOnClickListener { showSources() }
         // 先问一次服务端有没有配默认片源，结果回来只刷新那一行，不重建页面
         detectServerSources()
 
-        val listView = newList(dividers = false)
+        val listView = binding.addSourceList
+        attachListFocusRing(listView)
         listView.adapter = object : BaseAdapter() {
             override fun getCount(): Int = options.size
 
@@ -721,72 +695,28 @@ class SourcesManager(private val host: MainActivity) {
             override fun getItemId(position: Int): Long = position.toLong()
 
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val wrap = (convertView as? LinearLayout)
-                    ?: LinearLayout(host).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(3), dp(3), dp(3), dp(3))
-                    }
-                wrap.removeAllViews()
+                val row = convertView?.let { ItemAddOptionRowBinding.bind(it) }
+                    ?: ItemAddOptionRowBinding.inflate(layoutInflater)
                 val opt = options[position]
-                val row = LinearLayout(host).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(20), dp(12), dp(16), dp(12))
-                    background = Ui.bg(host, Ui.SURFACE, Ui.R_CARD, 0, 1, Ui.STROKE)
-                }
-                val texts = LinearLayout(host).apply {
-                    orientation = LinearLayout.VERTICAL
-                }
-                val titleRow = LinearLayout(host).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                titleRow.addView(TextView(host).apply {
-                    text = opt.title
-                    setTextColor(TEXT_COLOR)
-                    textSize = 17f
-                })
-                opt.badge?.let { badge ->
-                    val badgeView = TextView(host).apply {
-                        text = badge
-                        setTextColor(INK)
-                        textSize = 11f
-                        setPadding(dp(8), dp(2), dp(8), dp(2))
-                        background = Ui.bg(host, Ui.ACCENT, 6)
-                    }
-                    titleRow.addView(
-                        badgeView, LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ).apply { leftMargin = dp(10) })
+                row.optionTitle.text = opt.title
+                row.optionDesc.text = opt.desc
+                val badge = opt.badge
+                if (badge == null) {
+                    row.optionBadge.visibility = View.GONE
+                } else {
+                    row.optionBadge.visibility = View.VISIBLE
+                    row.optionBadge.text = badge
+                    // 复用行时恢复普通角标样式，只有「服务器同步」那一行受检测结果控制
                     if (opt.key == "server") {
-                        serverSyncRow = row
-                        serverSyncBadge = badgeView
+                        serverSyncRow = row.optionRow
+                        serverSyncBadge = row.optionBadge
                         applyServerSourceState()
+                    } else {
+                        row.optionBadge.setBackgroundResource(R.drawable.bg_badge)
+                        row.optionBadge.setTextColor(host.getColor(R.color.ink))
                     }
                 }
-                texts.addView(titleRow)
-                texts.addView(TextView(host).apply {
-                    text = opt.desc
-                    setTextColor(Ui.TEXT_FAINT)
-                    textSize = 13f
-                    isSingleLine = true
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, dp(3), 0, 0)
-                })
-                row.addView(
-                    texts, LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                    )
-                )
-                row.addView(TextView(host).apply {
-                    text = "›"
-                    textSize = 20f
-                    setTextColor(Ui.TEXT_FAINT)
-                    setPadding(dp(12), 0, 0, 0)
-                })
-                wrap.addView(row)
-                return wrap
+                return row.root
             }
         }
         listView.setOnItemClickListener { _, _, position, _ ->
@@ -803,32 +733,22 @@ class SourcesManager(private val host: MainActivity) {
             }
             opt.run()
         }
-        col.addView(
-            listView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        )
 
-        setScreen(col)
+        setScreen(binding.root)
     }
 
     /** 手动添加：两个输入框的应用内页面 */
     internal fun showManualAdd(): Unit = host.run {
         currentScreen = "manualadd"
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(22), dp(48), dp(18))
-        }
-        col.addView(topBar(host.getString(R.string.manual_add_source), back = { showAddSource() }))
-        col.addView(hintText(host.getString(R.string.manual_url_hint)))
-        col.addView(sectionLabel(host.getString(R.string.name)))
-        val nameField = field(host.getString(R.string.name_auto_hint))
-        col.addView(nameField)
-        col.addView(sectionLabel(host.getString(R.string.source_address)))
-        val urlField = field(host.getString(R.string.manual_url_hint_2))
-        col.addView(urlField)
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bar.addView(button(host.getString(R.string.save), primary = true) {
+        val binding = ScreenManualAddBinding.inflate(layoutInflater)
+        binding.manualBack.setOnClickListener { showAddSource() }
+
+        val nameField = binding.manualNameField.root
+        val urlField = binding.manualUrlField.root
+        prepareField(nameField, host.getString(R.string.name_auto_hint))
+        prepareField(urlField, host.getString(R.string.manual_url_hint_2))
+
+        binding.manualSave.setOnClickListener {
             val url = urlField.text.toString().trim().trimEnd('/')
             when {
                 url.isEmpty() -> {
@@ -855,9 +775,8 @@ class SourcesManager(private val host: MainActivity) {
                     showSources()
                 }
             }
-        })
-        col.addView(hScroll(bar))
-        setScreen(col)
+        }
+        setScreen(binding.root)
         nameField.requestFocus()
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 卡片描边画在 foreground：行铺满背景时描边依然压在子 View 之上，整圈稳定可见 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/transparent" />
+    <stroke
+        android:width="@dimen/card_stroke"
+        android:color="@color/stroke" />
+    <corners android:radius="@dimen/r_card" />
+</shape>

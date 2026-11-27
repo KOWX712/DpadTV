@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页推荐：字标 + 更新胶囊、分类/工具按钮栏、海报网格 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recommendRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/pad_h"
+    android:paddingTop="@dimen/pad_v"
+    android:paddingRight="@dimen/pad_h"
+    android:paddingBottom="@dimen/pad_v">
+
+    <LinearLayout
+        android:id="@+id/brandBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <include
+            layout="@layout/component_brand_row"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+
+        <!-- updateInfo.capsuleHost 指向这里，更新胶囊直接 addView 进来 -->
+        <LinearLayout
+            android:id="@+id/brandCapsuleHost"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </LinearLayout>
+
+    <HorizontalScrollView
+        android:id="@+id/navScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:scrollbars="none">
+
+        <!-- 分类页签 / 工具按钮 / 分隔线由 Kotlin 按用户排序动态加入 -->
+        <LinearLayout
+            android:id="@+id/navBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <include
+        android:id="@+id/recommendSection"
+        layout="@layout/component_section_label" />
+
+    <GridView
+        android:id="@+id/recommendGrid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:horizontalSpacing="@dimen/poster_grid_h_spacing"
+        android:listSelector="@drawable/list_selector"
+        android:numColumns="6"
+        android:paddingTop="4dp"
+        android:scrollbars="none"
+        android:verticalSpacing="@dimen/poster_grid_v_spacing" />
+</LinearLayout>

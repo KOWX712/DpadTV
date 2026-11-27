@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 搜索页：品牌 + 片源胶囊、输入框、热门词、最近搜索 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeSearchRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/pad_h"
+    android:paddingTop="@dimen/pad_v"
+    android:paddingRight="@dimen/pad_h"
+    android:paddingBottom="@dimen/pad_v">
+
+    <!-- 顶栏：字标占满剩余宽度，右边是片源状态胶囊（点击进入片源管理） -->
+    <LinearLayout
+        android:id="@+id/homeHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <include
+            layout="@layout/component_brand_row"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/sourcesChip"
+            style="@style/Control.Chip"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/chip_height"
+            android:layout_marginEnd="8dp"
+            android:focusable="true"
+            android:focusableInTouchMode="true" />
+    </LinearLayout>
+
+    <!-- 搜索行：输入框自适应宽度，避免低分辨率电视上被按钮挤出去 -->
+    <LinearLayout
+        android:id="@+id/searchRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <include
+            android:id="@+id/keywordField"
+            layout="@layout/component_field"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/field_height"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/searchButton"
+            style="@style/Control.Button.Primary"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/field_height"
+            android:layout_marginStart="10dp"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:text="@string/search"
+            android:textAllCaps="false" />
+    </LinearLayout>
+
+    <!-- 热门搜索：异步加载，词为空时整行收起 -->
+    <include
+        android:id="@+id/hotSection"
+        layout="@layout/component_section_label"
+        android:visibility="gone" />
+
+    <HorizontalScrollView
+        android:id="@+id/hotScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/hotRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp" />
+    </HorizontalScrollView>
+
+    <!-- 最近搜索：空时显示提示，非空时显示列表 -->
+    <include
+        android:id="@+id/recentSection"
+        layout="@layout/component_section_label" />
+
+    <include
+        android:id="@+id/emptyHistoryHint"
+        layout="@layout/component_hint"
+        android:visibility="gone" />
+
+    <ListView
+        android:id="@+id/historyList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@color/stroke"
+        android:dividerHeight="1dp"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:listSelector="@drawable/list_selector"
+        android:scrollbars="none"
+        android:visibility="gone" />
+</LinearLayout>

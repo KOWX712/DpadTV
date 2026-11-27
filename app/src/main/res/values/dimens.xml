@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 全站间距 / 圆角 / 控件尺寸（原 Ui.kt 的 dp 常量 + 组件尺寸） -->
+<resources>
+    <dimen name="pad_h">40dp</dimen>
+    <dimen name="pad_v">24dp</dimen>
+    <dimen name="gap_s">10dp</dimen>
+    <dimen name="gap_m">16dp</dimen>
+
+    <dimen name="r_card">12dp</dimen>
+    <dimen name="r_btn">10dp</dimen>
+    <dimen name="r_badge">6dp</dimen>
+
+    <!-- 通用控件尺寸 -->
+    <dimen name="control_height">44dp</dimen>
+    <dimen name="field_height">52dp</dimen>
+    <dimen name="setting_row_height">56dp</dimen>
+    <dimen name="nav_tab_height">44dp</dimen>
+    <dimen name="chip_height">38dp</dimen>
+    <dimen name="divider_height">1dp</dimen>
+    <dimen name="focus_stroke">2dp</dimen>
+    <dimen name="focus_inset">3dp</dimen>
+    <dimen name="card_stroke">1dp</dimen>
+
+    <!-- 海报 -->
+    <dimen name="poster_frame_height">206dp</dimen>
+    <dimen name="poster_meta_max_width">380dp</dimen>
+    <dimen name="poster_grid_h_spacing">12dp</dimen>
+    <dimen name="poster_grid_v_spacing">6dp</dimen>
+</resources>

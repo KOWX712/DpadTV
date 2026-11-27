@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 点号命名会隐式继承前置样式（Text.Body → Text），先声明空基类 -->
+    <style name="Text" />
+
+    <style name="Control" />
+
+    <style name="Poster" />
+
+    <!-- 文字样式：取代 TextView(...).apply { textSize / setTextColor / setPadding } -->
+    <style name="Text.Body">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Text.Dim">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Text.Faint">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text_faint</item>
+    </style>
+
+    <style name="Text.Section">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text_faint</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <style name="Text.Hint">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+
+    <style name="Text.Brand">
+        <item name="android:textSize">23sp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+
+    <style name="Text.Badge">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:paddingLeft">7dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingRight">7dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:background">@drawable/bg_badge</item>
+    </style>
+
+    <!-- 按钮：普通 / 主按钮，焦点态由 bg_button(_primary) 状态选择器负责 -->
+    <style name="Control.Button" parent="@android:style/Widget.Button">
+        <item name="android:background">@drawable/bg_button</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingRight">18dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Control.Button.Primary">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Control.Field" parent="@android:style/Widget.EditText">
+        <item name="android:background">@drawable/bg_field</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textColorHint">@color/text_dim</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Control.NavTab">
+        <item name="android:background">@drawable/bg_nav_tab</item>
+        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingLeft">26dp</item>
+        <item name="android:paddingRight">26dp</item>
+        <item name="android:minHeight">44dp</item>
+    </style>
+
+    <style name="Control.NavTab.Active">
+        <item name="android:background">@drawable/bg_nav_tab_active</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Control.Chip">
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:minHeight">38dp</item>
+    </style>
+
+    <style name="Control.Chip.Active">
+        <item name="android:background">@drawable/bg_nav_tab_active</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Card">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:foreground">@drawable/fg_card_stroke</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="Divider">
+        <item name="android:background">@color/stroke</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/divider_height</item>
+    </style>
+
+    <style name="Poster.Title">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:paddingTop">7dp</item>
+    </style>
+
+    <style name="Poster.Meta">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_faint</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingTop">2dp</item>
+    </style>
+</resources>

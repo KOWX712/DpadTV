@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
@@ -18,7 +19,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.dpadtv.client.PlayerActivity
 import com.dpadtv.client.R
-import com.dpadtv.client.ui.Ui
+import com.dpadtv.client.ui.color
 import com.dpadtv.client.util.NetSpeedMeter
 
 /**
@@ -117,10 +118,10 @@ class PlayerChrome(private val host: PlayerActivity) {
         titleText = TextView(host).apply {
             session.baseText = session.labelFor(session.currentIndex)
             text = session.baseText
-            setTextColor(Ui.TEXT)
+            setTextColor(host.color(R.color.text))
             textSize = 15f
             setPadding(dp(18), dp(9), dp(18), dp(9))
-            background = Ui.bg(host, 0x99000000.toInt(), Ui.R_BTN)
+            background = ContextCompat.getDrawable(host, R.drawable.bg_overlay)
             visibility = View.GONE
         }
         val titleWrap = FrameLayout(host).apply {
@@ -144,10 +145,10 @@ class PlayerChrome(private val host: PlayerActivity) {
 
         // 右上角倍速角标：非 1.0 倍速时常驻，避免用户忘了自己开过倍速
         speedBadge = TextView(host).apply {
-            setTextColor(Ui.ACCENT)
+            setTextColor(host.color(R.color.accent))
             textSize = 13f
             setPadding(dp(14), dp(7), dp(14), dp(7))
-            background = Ui.bg(host, 0x99000000.toInt(), Ui.R_BTN)
+            background = ContextCompat.getDrawable(host, R.drawable.bg_overlay)
             visibility = View.GONE
         }
         root.addView(
@@ -281,14 +282,14 @@ class PlayerChrome(private val host: PlayerActivity) {
         // 缓冲提示：转圈 + 文案 + 网速。原来只有一行字，看不出「是在转还是卡死了」
         bufferingText = TextView(host).apply {
             text = host.getString(R.string.buffering)
-            setTextColor(Ui.TEXT)
+            setTextColor(host.color(R.color.text))
             textSize = 17f
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.VISIBLE
         }
         speedText = TextView(host).apply {
             text = host.getString(R.string.measuring_speed)
-            setTextColor(Ui.TEXT_DIM)
+            setTextColor(host.color(R.color.text_dim))
             textSize = 13f
             setPadding(0, dp(6), 0, 0)
             gravity = Gravity.CENTER_HORIZONTAL
@@ -299,7 +300,7 @@ class PlayerChrome(private val host: PlayerActivity) {
             gravity = Gravity.CENTER_HORIZONTAL
             addView(
                 ProgressBar(host).apply {
-                    indeterminateTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT)
+                    indeterminateTintList = android.content.res.ColorStateList.valueOf(host.color(R.color.accent))
                 },
                 LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -327,9 +328,9 @@ class PlayerChrome(private val host: PlayerActivity) {
         // 快进/快退提示：屏幕正中的大号气泡
         seekHint = TextView(host).apply {
             textSize = 22f
-            setTextColor(Ui.BRIGHT)
+            setTextColor(host.color(R.color.bright))
             setPadding(dp(30), dp(16), dp(30), dp(16))
-            background = Ui.bg(host, 0xCC0B101A.toInt(), Ui.R_CARD)
+            background = ContextCompat.getDrawable(host, R.drawable.bg_overlay_strong)
             visibility = View.GONE
         }
         root.addView(
@@ -410,7 +411,7 @@ class PlayerChrome(private val host: PlayerActivity) {
         val bmp = createBitmap(size, size)
         val c = android.graphics.Canvas(bmp)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = Ui.TEXT
+            color = host.color(R.color.text)
             style = android.graphics.Paint.Style.FILL
         }
         if (paused) {
@@ -506,19 +507,19 @@ class PlayerChrome(private val host: PlayerActivity) {
 
     private fun actionButton(label: String, onClick: () -> Unit): TextView = TextView(host).apply {
         text = label
-        setTextColor(Ui.TEXT)
+        setTextColor(host.color(R.color.text))
         textSize = 14f
         setPadding(dp(20), dp(11), dp(20), dp(11))
         // 常态深色胶囊，聚焦 = 亮蓝填充 + 深色文字。
         // 视频画面上背景是黑的，反色比细描边更容易在 3 米外看清焦点。
-        val normal = Ui.bg(host, 0xFF26344A.toInt(), Ui.R_BTN)
-        val focused = Ui.bg(host, Ui.ACCENT, Ui.R_BTN, 0, 2, Ui.BRIGHT)
+        val normal = ContextCompat.getDrawable(host, R.drawable.bg_control_normal)
+        val focused = ContextCompat.getDrawable(host, R.drawable.bg_control_focused)
         background = normal
         isFocusable = true
         isFocusableInTouchMode = true
         setOnFocusChangeListener { v, has ->
             v.background = if (has) focused else normal
-            (v as TextView).setTextColor(if (has) Ui.ON_ACCENT else Ui.TEXT)
+            (v as TextView).setTextColor(if (has) host.color(R.color.on_accent) else host.color(R.color.text))
         }
         setOnClickListener { onClick() }
         val lp = LinearLayout.LayoutParams(

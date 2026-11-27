@@ -23,6 +23,7 @@ import com.dpadtv.client.data.HttpError
 import com.dpadtv.client.data.Prefs
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.data.SourceConfig
+import com.dpadtv.client.databinding.ActivityMainBinding
 import com.dpadtv.client.screens.BootSetup
 import com.dpadtv.client.screens.HistoryCards
 import com.dpadtv.client.screens.HomeFeed
@@ -31,7 +32,6 @@ import com.dpadtv.client.screens.SearchResults
 import com.dpadtv.client.screens.SettingsDialogs
 import com.dpadtv.client.screens.SourcesManager
 import com.dpadtv.client.screens.UpdateInfo
-import com.dpadtv.client.ui.Ui
 import com.dpadtv.client.ui.focusFirstAvailable
 import com.dpadtv.client.util.ImageLoader
 import com.dpadtv.client.util.QrAddServer
@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     internal lateinit var prefs: Prefs
     internal lateinit var api: Api
     internal lateinit var imageLoader: ImageLoader
+    private lateinit var binding: ActivityMainBinding
     internal lateinit var root: FrameLayout
     internal lateinit var historyCards: HistoryCards
     internal lateinit var updateInfo: UpdateInfo
@@ -119,9 +120,10 @@ class MainActivity : ComponentActivity() {
         homeFeed = HomeFeed(this)
         maybeCheckUpdate()
 
-        root = RootFrameLayout()
-        root.setBackgroundColor(Ui.BG)
-        setContentView(root)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        root = binding.root
+        setContentView(binding.root)
+        binding.root.onArrowKey = { event -> interceptHomeBarArrow(event) }
         hideSystemUi()
 
         // 返回键统一走 AndroidX 的 OnBackPressedDispatcher：
@@ -192,26 +194,25 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * 首页顶部按钮栏的左右键拦截放在根 View 里做，而不是 override Activity.dispatchKeyEvent：
+     * 首页顶部按钮栏的左右键拦截：注入到 res/layout/activity_main.xml 声明的根 View，
+     * 而不是 override Activity.dispatchKeyEvent。
      * ComponentActivity 继承自 androidx.core 的受限实现，直接调用 super.dispatchKeyEvent
      * 会触发 RestrictedApi（library group prefix）警告。根 View 的 super 是 ViewGroup，
      * 不受该限制，按键到达子 View 之前仍能拦住越界焦点。
      */
-    private inner class RootFrameLayout : FrameLayout(this) {
-        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            if (event.action == KeyEvent.ACTION_DOWN &&
-                (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-            ) {
-                val bar = homeBar
-                val focused = rootView.findFocus()
-                val dir = if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) FOCUS_RIGHT else FOCUS_LEFT
-                val next = focused?.focusSearch(dir)
-                if (bar != null && focused != null && focused.parent === bar) {
-                    if (next == null || next.parent !== bar) return true
-                }
+    private fun interceptHomeBarArrow(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+        ) {
+            val bar = homeBar
+            val focused = binding.root.rootView.findFocus()
+            val dir = if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) View.FOCUS_RIGHT else View.FOCUS_LEFT
+            val next = focused?.focusSearch(dir)
+            if (bar != null && focused != null && focused.parent === bar) {
+                if (next == null || next.parent !== bar) return true
             }
-            return super.dispatchKeyEvent(event)
         }
+        return false
     }
 
     /* ------------------------------------------------------------ 通用小工具 */

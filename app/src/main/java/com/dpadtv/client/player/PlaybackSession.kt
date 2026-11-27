@@ -13,7 +13,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import com.dpadtv.client.PlayerActivity
 import com.dpadtv.client.R
 import com.dpadtv.client.data.HistoryEntry
-import com.dpadtv.client.ui.Ui
+import com.dpadtv.client.ui.color
 import com.dpadtv.client.util.MeteredDataSource
 import com.dpadtv.client.util.PlaybackCache
 
@@ -148,7 +148,7 @@ class PlaybackSession(private val host: PlayerActivity) {
                         baseText = labelFor(currentIndex)
                         if (!hasError) {
                             chrome.titleText.text = baseText
-                            chrome.titleText.setTextColor(Ui.TEXT)
+                            chrome.titleText.setTextColor(host.color(R.color.text))
                         }
                         chrome.bufferingBox.visibility = View.VISIBLE
                         chrome.updateChrome()
@@ -230,7 +230,7 @@ class PlaybackSession(private val host: PlayerActivity) {
                         // 直播已经有左右键切台，不再提「按菜单键换集」
                         baseText = if (isLive) msg else host.getString(R.string.error_hint_menu, msg)
                         chrome.titleText.text = baseText
-                        chrome.titleText.setTextColor(Ui.DANGER)
+                        chrome.titleText.setTextColor(host.color(R.color.danger))
                         chrome.bufferingBox.visibility = View.GONE
                         chrome.speedText.visibility = View.GONE
                         chrome.updateChrome()
@@ -340,7 +340,7 @@ class PlaybackSession(private val host: PlayerActivity) {
         }
         liveRetry = 0
         hasError = false
-        chrome.titleText.setTextColor(Ui.TEXT)
+        chrome.titleText.setTextColor(host.color(R.color.text))
         // 只 seekTo：播放器已 prepared，切 item 会自动重新准备。
         // 再补一次 prepare() 会把刚发起的加载取消掉重建，HLS 加载器会抛
         // UnexpectedLoaderException: IllegalArgumentException（表面又是「流中断」）

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动页：内容整体水平/垂直居中（对应原来 FrameLayout + Gravity.CENTER） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bootRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/bootContent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingLeft="56dp"
+        android:paddingTop="36dp"
+        android:paddingRight="56dp"
+        android:paddingBottom="36dp">
+
+        <include layout="@layout/component_brand_row" />
+
+        <TextView
+            android:id="@+id/bootConnecting"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="18dp"
+            android:paddingBottom="4dp"
+            android:text="@string/connecting_server"
+            android:textColor="@color/text_dim"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/bootBaseUrl"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_faint"
+            android:textSize="13sp" />
+
+        <ProgressBar
+            android:id="@+id/bootProgress"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginTop="20dp"
+            android:indeterminate="true" />
+
+        <Button
+            android:id="@+id/bootReconnect"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginTop="20dp"
+            android:text="@string/reconnect" />
+
+        <Button
+            android:id="@+id/bootManualSetup"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:text="@string/manual_server_setup" />
+    </LinearLayout>
+</LinearLayout>

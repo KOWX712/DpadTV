@@ -1,19 +1,17 @@
 package com.dpadtv.client.screens
 
 import android.app.AlertDialog
-import android.graphics.Color
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
-import android.view.Gravity
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.toColorInt
 import com.dpadtv.client.BuildConfig
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
-import com.dpadtv.client.ui.button
+import com.dpadtv.client.databinding.DialogUpdateDetailBinding
+import com.dpadtv.client.databinding.ItemCapsuleButtonBinding
+import com.dpadtv.client.databinding.ItemFooterBinding
 import com.dpadtv.client.ui.dp
 import com.dpadtv.client.util.UpdateChecker
 
@@ -26,33 +24,29 @@ class UpdateInfo(private val host: MainActivity) {
 
     /** 设置页底部的项目主页：开源后方便别人找到仓库，不抢眼但有存在感 */
     internal fun githubFooter(): TextView = host.run {
-        TextView(this).apply {
-            val latest = prefs.latestTag
-            val hasNew = UpdateChecker.isNewer(latest, BuildConfig.VERSION_NAME)
-            val devTag = if (BuildConfig.TEST_BUILD) host.getString(R.string.test_build_tag) else ""
-            val head = host.getString(R.string.app_name_version) + BuildConfig.VERSION_NAME + devTag + if (hasNew) host.getString(
-                R.string.new_version_dot,
-                latest
-            ) else ""
-            val tail = host.getString(R.string.footer_homepage) +
-                    host.getString(R.string.disclaimer)
-            val span = SpannableString(head + tail)
-            if (hasNew) {
-                // 版本号后面加红点 + 提示，用警示色强调
-                val start = (host.getString(R.string.app_name_version) + BuildConfig.VERSION_NAME).length
-                span.setSpan(
-                    ForegroundColorSpan(0xFFEF4444.toInt()),
-                    start,
-                    head.length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-            }
-            text = span
-            setTextColor(0xFF64748B.toInt())
-            textSize = 13f
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(0, dp(18), 0, 0)
+        val binding = ItemFooterBinding.inflate(layoutInflater)
+        val latest = prefs.latestTag
+        val hasNew = UpdateChecker.isNewer(latest, BuildConfig.VERSION_NAME)
+        val devTag = if (BuildConfig.TEST_BUILD) host.getString(R.string.test_build_tag) else ""
+        val head = host.getString(R.string.app_name_version) + BuildConfig.VERSION_NAME + devTag + if (hasNew) host.getString(
+            R.string.new_version_dot,
+            latest
+        ) else ""
+        val tail = host.getString(R.string.footer_homepage) +
+                host.getString(R.string.disclaimer)
+        val span = SpannableString(head + tail)
+        if (hasNew) {
+            // 版本号后面加红点 + 提示，用警示色强调
+            val start = (host.getString(R.string.app_name_version) + BuildConfig.VERSION_NAME).length
+            span.setSpan(
+                ForegroundColorSpan(0xFFEF4444.toInt()),
+                start,
+                head.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
         }
+        binding.footerText.text = span
+        binding.root
     }
 
     /**
@@ -113,72 +107,35 @@ class UpdateInfo(private val host: MainActivity) {
         val tag = prefs.latestTag
         if (!UpdateChecker.isNewer(tag, BuildConfig.VERSION_NAME)) return null
         val unseen = prefs.updateBannerSeen != tag
-        return button(if (unseen) host.getString(R.string.new_version_unseen, tag) else host.getString(R.string.new_version, tag)) {
+        val binding = ItemCapsuleButtonBinding.inflate(layoutInflater)
+        // 原 button() 用 LayoutParams(WRAP_CONTENT, 44dp) + rightMargin 8dp；
+        // inflate(root=null) 不会保留 XML 根布局参数，这里显式补齐，保证和原来一致。
+        binding.root.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)
+        ).apply { rightMargin = dp(8) }
+        binding.capsuleButton.text =
+            if (unseen) host.getString(R.string.new_version_unseen, tag) else host.getString(R.string.new_version, tag)
+        binding.capsuleButton.setOnClickListener {
             prefs.updateBannerSeen = tag
             showUpdateDetail()
-        }.apply {
-            if (!unseen) setTextColor(0xFF94A3B8.toInt())
         }
+        if (!unseen) binding.capsuleButton.setTextColor(0xFF94A3B8.toInt())
+        binding.root
     }
 
     internal fun showUpdateDetail(): Unit = host.run {
         val notes = prefs.latestNotes.ifEmpty { host.getString(R.string.no_release_notes) }
         val url = prefs.latestUrl.ifEmpty { "https://github.com/AresCNZJ/DpadTV/releases" }
 
-        // 左栏：更新说明，内容长时可滚动
-        val notesView = TextView(host).apply {
-            text = notes
-            setTextColor("#cbd5e1".toColorInt())
-            textSize = 14f
-            setLineSpacing(dp(5).toFloat(), 1f)
-            setPadding(0, 0, dp(20), 0)
-        }
-        val notesScroll = android.widget.ScrollView(host).apply {
-            addView(notesView)
-            layoutParams = LinearLayout.LayoutParams(0, dp(300), 1f)
-        }
-
-        // 右栏：白色圆角卡片包住二维码，下面跟一行提示
-        val qrCard = LinearLayout(host).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(12).toFloat()
-            }
-        }
-        qrBitmap(url, dp(168))?.let { bmp ->
-            qrCard.addView(ImageView(host).apply { setImageBitmap(bmp) })
-        }
-        val right = LinearLayout(host).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(qrCard, LinearLayout.LayoutParams(dp(196), dp(196)))
-            addView(TextView(host).apply {
-                text = host.getString(R.string.scan_to_download)
-                setTextColor("#94a3b8".toColorInt())
-                textSize = 13f
-                setPadding(0, dp(12), 0, 0)
-            })
-            addView(TextView(host).apply {
-                text = url
-                setTextColor(0xFF38BDF8.toInt())
-                textSize = 11f
-                setPadding(0, dp(6), 0, 0)
-            })
-        }
-
-        val row = LinearLayout(host).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(24), dp(18), dp(24), dp(4))
-            addView(notesScroll)
-            addView(right)
-        }
+        val binding = DialogUpdateDetailBinding.inflate(layoutInflater)
+        binding.updateNotes.text = notes
+        binding.updateScanHint.text = host.getString(R.string.scan_to_download)
+        binding.updateUrl.text = url
+        qrBitmap(url, dp(168))?.let { bmp -> binding.updateQr.setImageBitmap(bmp) }
 
         AlertDialog.Builder(host)
             .setTitle(host.getString(R.string.new_version_prefix) + prefs.latestTag + host.getString(R.string.current_version_prefix) + BuildConfig.VERSION_NAME + "）")
-            .setView(row)
+            .setView(binding.root)
             .setPositiveButton(host.getString(R.string.got_it)) { _, _ -> showRecommend() }
             .show()
     }

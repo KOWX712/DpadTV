@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/resultsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg"
+    android:paddingLeft="@dimen/pad_h"
+    android:paddingTop="@dimen/pad_v"
+    android:paddingRight="@dimen/pad_h"
+    android:paddingBottom="@dimen/pad_v">
+
+    <!-- 二级页顶栏：返回 + 页面名 + 右侧计数 -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="12dp">
+
+        <Button
+            android:id="@+id/backButton"
+            style="@style/Control.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/control_height"
+            android:layout_marginEnd="8dp"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:text="@string/back" />
+
+        <TextView
+            android:id="@+id/topBarTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="14dp"
+            android:singleLine="true"
+            android:textColor="@color/text"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/resultsTail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_faint"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 横向工具栏：来源筛选 chip + 重新搜索按钮，放进滚动容器避免被挤出屏幕 -->
+    <HorizontalScrollView
+        android:id="@+id/filterBarScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:descendantFocusability="afterDescendants"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/filterBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/sourceFilterChip"
+                style="@style/Control.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/chip_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true" />
+
+            <Button
+                android:id="@+id/searchAgainButton"
+                style="@style/Control.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/control_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:text="@string/search_again" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- 空结果提示（与全站 hint 共用同一组件） -->
+    <include
+        android:id="@+id/noResultsHint"
+        layout="@layout/component_hint"
+        android:visibility="gone" />
+
+    <!-- 海报网格：和首页共用 item_poster 行 -->
+    <GridView
+        android:id="@+id/resultsGrid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:horizontalSpacing="@dimen/poster_grid_h_spacing"
+        android:listSelector="@drawable/list_selector"
+        android:numColumns="6"
+        android:paddingTop="12dp"
+        android:scrollbars="none"
+        android:verticalSpacing="@dimen/poster_grid_v_spacing"
+        android:visibility="gone" />
+</LinearLayout>

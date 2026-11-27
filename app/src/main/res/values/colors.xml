@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 背景三层：页面底 / 卡片 / 浮起的控件 -->
+    <color name="bg">#FF0B101A</color>
+    <color name="surface">#FF141C2A</color>
+    <color name="surface_hi">#FF1E293B</color>
+    <color name="stroke">#FF2A3A52</color>
+
+    <!-- 文字三级（再加一级极弱用于页脚） -->
+    <color name="text">#FFF1F5F9</color>
+    <color name="text_dim">#FF94A3B8</color>
+    <color name="text_faint">#FF64748B</color>
+    <color name="brighter_text">#FFCBD5E1</color>
+
+    <!-- 强调色与语义色 -->
+    <color name="accent">#FF38BDF8</color>
+    <color name="on_accent">#FF04121B</color>
+    <color name="bright">#FFE0F2FE</color>
+    <color name="danger">#FFF87171</color>
+    <color name="ok">#FF4ADE80</color>
+    <color name="warning">#FFEF4444</color>
+
+    <!-- 语义别名 -->
+    <color name="panel">@color/surface_hi</color>
+    <color name="ink">@color/on_accent</color>
+
+    <!-- 控件专用底色 -->
+    <color name="input_bg">#FF111827</color>
+    <color name="input_focus_bg">#FF1E3A5F</color>
+    <color name="episode_watched_bg">#FF10161F</color>
+    <color name="list_selector_fill">#1A38BDF8</color>
+    <color name="scrim">#99000000</color>
+    <color name="scrim_strong">#CC0B101A</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="transparent">@android:color/transparent</color>
+</resources>
