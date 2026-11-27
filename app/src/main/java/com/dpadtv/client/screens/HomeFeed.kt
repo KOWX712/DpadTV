@@ -2,6 +2,7 @@ package com.dpadtv.client.screens
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -12,6 +13,7 @@ import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.isNotEmpty
@@ -23,6 +25,7 @@ import com.dpadtv.client.data.DoubanItem
 import com.dpadtv.client.data.HomeBar
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.data.SourceConfig
+import com.dpadtv.client.ui.BRIGHTER_TEXT
 import com.dpadtv.client.ui.PosterHolder
 import com.dpadtv.client.ui.TAG_ACTIVE_TAB
 import com.dpadtv.client.ui.TEXT_COLOR
@@ -46,6 +49,7 @@ import com.dpadtv.client.ui.roundClip
 import com.dpadtv.client.ui.screen
 import com.dpadtv.client.ui.sectionLabel
 import com.dpadtv.client.ui.topBar
+import com.dpadtv.client.util.QrAddServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +65,80 @@ class HomeFeed(private val host: MainActivity) {
     internal var suppressAutoLoad = false
     internal var pendingGridSelection = -1
     internal var lastVisibleIndex = 0
+
+    /** 搜索框聚焦时弹出的远程搜片二维码：popup 与局域网服务同生共死 */
+    private var searchQrServer: QrAddServer? = null
+    private var searchQrPopup: PopupWindow? = null
+
+    /** 搜索框聚焦：起一个只收文本的局域网服务，把二维码贴在搜索框右下角 */
+    private fun showSearchQr(anchor: View): Unit = host.run {
+        hideSearchQr()
+        val server = QrAddServer.forSearch(this) { text ->
+            val kw = text.trim()
+            if (kw.isEmpty()) {
+                getString(R.string.qr_search_empty)
+            } else {
+                // 服务端线程不能直接碰 UI：手机送来的片名覆盖旧草稿，并立刻发起搜索
+                runOnUiThread {
+                    searchResults.searchDraft = kw
+                    doSearch(kw)
+                }
+                getString(R.string.qr_search_sent, kw)
+            }
+        }
+        if (!server.start()) {
+            toast(getString(R.string.qr_server_failed))
+            return@run
+        }
+        val sizePx = dp(180)
+        val bmp = qrBitmap(server.url, sizePx)
+        if (bmp == null) {
+            server.stop()
+            return@run
+        }
+        searchQrServer = server
+        // setScreen() 是同步给焦点的，此刻控件还没 layout；等下一帧再定位 popup，
+        // 否则 showAsDropDown 会按 0 宽高把二维码算到左上角
+        anchor.post {
+            if (searchQrServer !== server) return@post // 焦点已经离开，别弹过期的码
+            val qr = ImageView(host).apply {
+                setImageBitmap(bmp)
+                setBackgroundColor(Color.WHITE)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }
+            val box = LinearLayout(host).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(10), dp(10), dp(18), dp(8))
+                addView(qr, LinearLayout.LayoutParams(sizePx + dp(16), sizePx + dp(16)))
+                addView(TextView(host).apply {
+                    text = server.url
+                    textSize = 12f
+                    setTextColor(BRIGHTER_TEXT)
+                    setPadding(0, dp(6), 0, 0)
+                })
+            }
+            PopupWindow(
+                box,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                false, // 不抢焦点，遥控器焦点留在输入框
+            ).apply {
+                elevation = dp(8).toFloat()
+                // end-bottom：对齐搜索框右端，落在它的下边
+                showAsDropDown(anchor, 0, dp(6), Gravity.END)
+                searchQrPopup = this
+            }
+        }
+    }
+
+    /** 焦点离开搜索框：收起二维码并停掉服务，端口立刻释放 */
+    private fun hideSearchQr() {
+        runCatching { searchQrPopup?.dismiss() }
+        searchQrPopup = null
+        searchQrServer?.stop()
+        searchQrServer = null
+    }
 
     /** 详情页状态：detail 还在路上时先画骨架，拿到数据再原地补全 */
     internal var detailState = ""            // "" 已就绪 / "loading" / "error"
@@ -102,7 +180,17 @@ class HomeFeed(private val host: MainActivity) {
             ) { showSources() })
         col.addView(header)
 
-        val keywordField = field(host.getString(R.string.search_hint), searchResults.searchDraft)
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val keywordField = field(
+            host.getString(R.string.search_hint),
+            searchResults.searchDraft,
+            onFocusChanged = { hasFocus ->
+                if (hasFocus) showSearchQr(searchRow) else hideSearchQr()
+            },
+        )
         // 热门搜索是异步加载的，加载完会重建这一页；不保留草稿的话，
         // 用户正好在打字时输入会被清空（真机上很难受，也很难复现）
         keywordField.addTextChangedListener(object : android.text.TextWatcher {
@@ -114,10 +202,6 @@ class HomeFeed(private val host: MainActivity) {
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
         keywordField.imeOptions = EditorInfo.IME_ACTION_SEARCH
-        val searchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
         // 输入框占满剩余宽度：原先写死 580dp，低分辨率电视上会被搜索按钮挤出去
         searchRow.addView(keywordField, LinearLayout.LayoutParams(0, dp(52), 1f))
         searchRow.addView(

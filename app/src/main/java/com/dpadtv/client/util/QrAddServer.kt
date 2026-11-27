@@ -15,18 +15,87 @@ import java.net.URLDecoder
 import kotlin.concurrent.thread
 
 /**
- * 极小的局域网接收服务：给电视端「扫码添加片源」用。
+ * 极小的局域网接收服务：「扫码添加片源」和「扫码远程搜片」共用。
  *
- * · 手机扫码打开网页 → 在手机上选文件（FileReader 读成文本），或直接粘贴 → 提交
+ * · 手机扫码打开网页 → 在网页里提交纯文本 → 服务端按配置的页面与回调处理
  * · 服务端只接收纯文本，不解 multipart，逻辑简单可靠
  * · IP 优先取 ConnectivityManager 的「当前活动网络」，避免多网卡（VPN / 热点 / 虚拟网卡）选错网段
  */
 class QrAddServer(
     private val context: Context,
     private val port: Int = 8765,
-    /** 收到 JSON / M3U 文本，返回成功导入的条数；抛异常表示解析失败 */
-    private val onImport: (String) -> Int,
+    private val config: Config,
 ) {
+    /** 页面模板（assets）与文案由调用方注入，服务端只负责收发和渲染结果页 */
+    data class Config(
+        val pageAsset: String,
+        val pageValues: Map<String, String>,
+        /** 返回给手机的提示文案；回调里自己处理失败并给出对应文案 */
+        val onSubmit: (String) -> String,
+    ) {
+        fun templateValues(): Array<Pair<String, String>> = pageValues.map { (k, v) -> k to v }.toTypedArray()
+    }
+
+    companion object {
+        /** 扫码添加片源：保留原有文案与导入逻辑 */
+        fun forAddSources(
+            context: Context,
+            port: Int = 8765,
+            onImport: (String) -> Int,
+        ): QrAddServer = QrAddServer(
+            context,
+            port,
+            Config(
+                pageAsset = "qr_add.html",
+                pageValues = linkedMapOf(
+                    "page_title" to context.getString(R.string.qr_page_title),
+                    "intro_prefix" to context.getString(R.string.qr_intro_prefix),
+                    "intro_pick_file" to context.getString(R.string.qr_intro_pick_file),
+                    "intro_middle" to context.getString(R.string.qr_intro_middle),
+                    "intro_paste_text" to context.getString(R.string.qr_intro_paste_text),
+                    "intro_suffix" to context.getString(R.string.qr_intro_suffix),
+                    "choose_file" to context.getString(R.string.qr_choose_file),
+                    "submit" to context.getString(R.string.qr_submit),
+                    "footer" to context.getString(R.string.qr_footer),
+                    "file_read_prefix" to context.getString(R.string.qr_file_read_prefix),
+                    "file_read_suffix" to context.getString(R.string.qr_file_read_suffix),
+                    "read_failed" to context.getString(R.string.qr_read_failed),
+                ),
+                onSubmit = { text ->
+                    val count = try {
+                        onImport(text)
+                    } catch (_: Exception) {
+                        -1
+                    }
+                    if (count >= 0) {
+                        context.getString(R.string.qr_imported, count)
+                    } else {
+                        context.getString(R.string.qr_parse_failed)
+                    }
+                },
+            ),
+        )
+
+        /** 扫码远程搜片：手机只输入片名，电视端立刻发起搜索 */
+        fun forSearch(
+            context: Context,
+            port: Int = 8765,
+            onSearch: (String) -> String,
+        ): QrAddServer = QrAddServer(
+            context,
+            port,
+            Config(
+                pageAsset = "qr_search.html",
+                pageValues = linkedMapOf(
+                    "page_title" to context.getString(R.string.qr_search_page_title),
+                    "placeholder" to context.getString(R.string.qr_search_placeholder),
+                    "search_label" to context.getString(R.string.search),
+                ),
+                onSubmit = onSearch,
+            ),
+        )
+    }
+
     private var serverSocket: ServerSocket? = null
 
     @Volatile
@@ -129,19 +198,9 @@ class QrAddServer(
                     val body = readBody(reader, contentLength)
                     val raw = body.substringAfter("text=", body)
                     val text = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
-                    val count = try {
-                        onImport(text)
-                    } catch (_: Exception) {
-                        -1
-                    }
-                    respond(
-                        out,
-                        if (count >= 0) {
-                            context.getString(R.string.qr_imported, count)
-                        } else {
-                            context.getString(R.string.qr_parse_failed)
-                        },
-                    )
+                    val message = runCatching { config.onSubmit(text) }
+                        .getOrDefault(context.getString(R.string.qr_parse_failed))
+                    respond(out, message)
                 }
 
                 else -> respondHtml(out, page())
@@ -189,19 +248,5 @@ class QrAddServer(
         out.flush()
     }
 
-    private fun page(): String = fillHtml(
-        "qr_add.html",
-        "page_title" to context.getString(R.string.qr_page_title),
-        "intro_prefix" to context.getString(R.string.qr_intro_prefix),
-        "intro_pick_file" to context.getString(R.string.qr_intro_pick_file),
-        "intro_middle" to context.getString(R.string.qr_intro_middle),
-        "intro_paste_text" to context.getString(R.string.qr_intro_paste_text),
-        "intro_suffix" to context.getString(R.string.qr_intro_suffix),
-        "choose_file" to context.getString(R.string.qr_choose_file),
-        "submit" to context.getString(R.string.qr_submit),
-        "footer" to context.getString(R.string.qr_footer),
-        "file_read_prefix" to context.getString(R.string.qr_file_read_prefix),
-        "file_read_suffix" to context.getString(R.string.qr_file_read_suffix),
-        "read_failed" to context.getString(R.string.qr_read_failed),
-    )
+    private fun page(): String = fillHtml(config.pageAsset, *config.templateValues())
 }

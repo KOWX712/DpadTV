@@ -459,7 +459,7 @@ class SettingsDialogs(private val host: MainActivity) {
     internal fun showQrAdd() = host.run {
         currentScreen = "qradd"
         qrServer?.stop()
-        val server = QrAddServer(this, 8765) { text ->
+        val server = QrAddServer.forAddSources(this, 8765) { text ->
             val list = api.parseSourceList(text)
             if (list.isEmpty()) throw IllegalArgumentException("no sources")
             prefs.addSources(list)

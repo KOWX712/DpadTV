@@ -114,7 +114,13 @@ fun Context.hintText(text: String): TextView =
         setPadding(0, dp(6), 0, dp(10))
     }
 
-fun Context.field(hint: String, value: String = "", password: Boolean = false): EditText =
+fun Context.field(
+    hint: String,
+    value: String = "",
+    password: Boolean = false,
+    /** 附加焦点回调：走 applyFocusStyle 的口子，避免覆盖焦点框和软键盘逻辑 */
+    onFocusChanged: ((Boolean) -> Unit)? = null,
+): EditText =
     NoScrollEditText(this).apply {
         // 我们的焦点框会替换掉系统输入框背景，连带丢掉它自带的内边距 ——
         // 不显式给高度和内边距的话，输入框会塌成一条细线（真机已复现）
@@ -162,6 +168,7 @@ fun Context.field(hint: String, value: String = "", password: Boolean = false): 
                             ?.showSoftInput(this, 0)
                     }, 120)
                 }
+                onFocusChanged?.invoke(hasFocus)
             },
         )
     }
