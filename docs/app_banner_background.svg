@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <defs>
+    <linearGradient id="bg_gradient" x1="0" y1="0" x2="0" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B101A"/>
+      <stop offset="100%" stop-color="#172540"/>
+    </linearGradient>
+  </defs>
+  <path d="M0,0H320V180H0Z" fill="url(#bg_gradient)"/>
+</svg>
