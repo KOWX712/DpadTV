@@ -95,6 +95,12 @@
             <View style="@style/Divider" />
 
             <include
+                android:id="@+id/rowDoubanCategories"
+                layout="@layout/component_setting_row" />
+
+            <View style="@style/Divider" />
+
+            <include
                 android:id="@+id/rowUpdateBanner"
                 layout="@layout/component_setting_row" />
 

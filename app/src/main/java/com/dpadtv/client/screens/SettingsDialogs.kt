@@ -18,10 +18,13 @@ import com.dpadtv.client.BuildConfig
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
 import com.dpadtv.client.data.Api
+import com.dpadtv.client.data.DoubanCategories
+import com.dpadtv.client.data.DoubanCategory
 import com.dpadtv.client.data.HomeBar
 import com.dpadtv.client.data.LiveSource
 import com.dpadtv.client.databinding.DialogAddLiveBinding
 import com.dpadtv.client.databinding.ItemTextRowBinding
+import com.dpadtv.client.databinding.ScreenDoubanCategoriesBinding
 import com.dpadtv.client.databinding.ScreenHomeBarSettingsBinding
 import com.dpadtv.client.databinding.ScreenPlaySettingsBinding
 import com.dpadtv.client.databinding.ScreenQrAddBinding
@@ -225,6 +228,209 @@ class SettingsDialogs(private val host: MainActivity) {
             }
         }
         render()
+        setScreen(binding.root)
+    }
+
+    /**
+     * 自定义豆瓣推荐栏目：栏目名 + 电影/剧集 + 豆瓣标签，按列表顺序在首页顶部展示。
+     * 留空即沿用内置分类；编辑走 inputPage / 弹窗，与其它设置页同一套交互。
+     */
+    internal fun showDoubanCategorySettings(): Unit = host.run {
+        currentScreen = "doubancategories"
+        val categories = prefs.doubanCategories()
+        val binding = ScreenDoubanCategoriesBinding.inflate(layoutInflater)
+        binding.topBackButton.setOnClickListener { showSetup() }
+        binding.hintText.root.text = getString(R.string.douban_categories_hint)
+        val listView = binding.doubanCategoryList
+
+        // render 与行点击互相引用，用 lateinit 解开这个环（同首页按钮排序页）
+        lateinit var render: (Int?) -> Unit
+
+        fun persistAndRender(focusRow: Int? = null) {
+            prefs.saveDoubanCategories(categories)
+            // 保存时已归一化（限长/去空），本地列表同步成落盘的样子
+            val saved = prefs.doubanCategories()
+            categories.clear()
+            categories.addAll(saved)
+            render(focusRow)
+        }
+
+        fun typeLabel(type: String) =
+            if (type == "tv") getString(R.string.tv) else getString(R.string.movie)
+
+        fun editCategory(idx: Int) {
+            val category = categories[idx]
+            AlertDialog.Builder(this)
+                .setTitle(category.name)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.douban_category_edit_name),
+                        getString(R.string.douban_category_edit_tag),
+                        getString(R.string.douban_category_switch_type, typeLabel(category.type)),
+                        getString(R.string.douban_category_move_up),
+                        getString(R.string.douban_category_move_down),
+                        getString(R.string.delete),
+                    ),
+                ) { _, which ->
+                    when (which) {
+                        0 -> inputPage(
+                            getString(R.string.douban_category_name),
+                            getString(R.string.douban_category_name_hint),
+                            category.name,
+                            backTo = { showDoubanCategorySettings() },
+                        ) { name ->
+                            if (name.isEmpty()) {
+                                toast(getString(R.string.douban_category_name_empty))
+                                showDoubanCategorySettings()
+                            } else {
+                                categories[idx] = category.copy(name = name)
+                                prefs.saveDoubanCategories(categories)
+                                showDoubanCategorySettings()
+                            }
+                        }
+
+                        1 -> inputPage(
+                            getString(R.string.douban_category_tag),
+                            getString(R.string.douban_category_tag_hint),
+                            category.tag,
+                            backTo = { showDoubanCategorySettings() },
+                        ) { tag ->
+                            if (tag.isEmpty()) {
+                                toast(getString(R.string.douban_category_tag_empty))
+                                showDoubanCategorySettings()
+                            } else {
+                                categories[idx] = category.copy(tag = tag)
+                                prefs.saveDoubanCategories(categories)
+                                showDoubanCategorySettings()
+                            }
+                        }
+
+                        2 -> {
+                            categories[idx] =
+                                category.copy(type = if (category.type == "tv") "movie" else "tv")
+                            persistAndRender(idx)
+                        }
+
+                        3 -> if (idx == 0) {
+                            toast(getString(R.string.already_first))
+                        } else {
+                            val tmp = categories[idx]
+                            categories[idx] = categories[idx - 1]
+                            categories[idx - 1] = tmp
+                            persistAndRender(idx - 1)
+                        }
+
+                        4 -> if (idx == categories.size - 1) {
+                            toast(getString(R.string.already_last))
+                        } else {
+                            val tmp = categories[idx]
+                            categories[idx] = categories[idx + 1]
+                            categories[idx + 1] = tmp
+                            persistAndRender(idx + 1)
+                        }
+
+                        else -> {
+                            categories.removeAt(idx)
+                            persistAndRender(idx.coerceAtMost(categories.size - 1).coerceAtLeast(0))
+                        }
+                    }
+                }
+                .setNegativeButton(getString(R.string.cancel), null)
+                .show()
+        }
+
+        fun addCategory() {
+            if (categories.size >= DoubanCategories.MAX_CATEGORIES) {
+                toast(getString(R.string.douban_categories_full))
+                return
+            }
+            // 名称 → 标签 → 类型，三步填完才落盘，中途返回不留半成品
+            inputPage(
+                getString(R.string.douban_category_name),
+                getString(R.string.douban_category_name_hint),
+                backTo = { showDoubanCategorySettings() },
+            ) { name ->
+                if (name.isEmpty()) {
+                    toast(getString(R.string.douban_category_name_empty))
+                    showDoubanCategorySettings()
+                    return@inputPage
+                }
+                inputPage(
+                    getString(R.string.douban_category_tag),
+                    getString(R.string.douban_category_tag_hint),
+                    backTo = { showDoubanCategorySettings() },
+                ) { tag ->
+                    if (tag.isEmpty()) {
+                        toast(getString(R.string.douban_category_tag_empty))
+                        showDoubanCategorySettings()
+                        return@inputPage
+                    }
+                    chooseOption(
+                        getString(R.string.douban_category_type),
+                        listOf(getString(R.string.movie), getString(R.string.tv)),
+                        0,
+                    ) { which ->
+                        categories.add(
+                            DoubanCategory(
+                                id = "cat-" + System.currentTimeMillis(),
+                                name = name,
+                                type = if (which == 1) "tv" else "movie",
+                                tag = tag,
+                            )
+                        )
+                        prefs.saveDoubanCategories(categories)
+                        showDoubanCategorySettings()
+                    }
+                }
+            }
+        }
+
+        fun clearCategories() {
+            AlertDialog.Builder(this)
+                .setTitle(getString(R.string.douban_categories_clear_title))
+                .setMessage(getString(R.string.douban_categories_clear_msg))
+                .setPositiveButton(getString(R.string.clear)) { _, _ ->
+                    categories.clear()
+                    persistAndRender(0)
+                }
+                .setNegativeButton(getString(R.string.cancel), null)
+                .show()
+        }
+
+        render = { focusRow ->
+            val rows = ArrayList<String>()
+            if (categories.isEmpty()) rows.add(getString(R.string.douban_categories_empty))
+            categories.forEachIndexed { i, c ->
+                rows.add(
+                    getString(
+                        R.string.douban_category_row,
+                        i + 1, c.name, typeLabel(c.type), c.tag
+                    )
+                )
+            }
+            if (categories.size < DoubanCategories.MAX_CATEGORIES) {
+                rows.add(getString(R.string.douban_category_add))
+            }
+            if (categories.isNotEmpty()) rows.add(getString(R.string.douban_categories_clear))
+            bindTextList(listView, rows) { idx ->
+                // 空列表时第一行是说明文字，后面才是添加行
+                val categoryIdx = idx - if (categories.isEmpty()) 1 else 0
+                when {
+                    categoryIdx in categories.indices -> editCategory(categoryIdx)
+                    categoryIdx == categories.size &&
+                        categories.size < DoubanCategories.MAX_CATEGORIES -> addCategory()
+                    categories.isNotEmpty() -> clearCategories()
+                    else -> addCategory()
+                }
+            }
+            if (focusRow != null) {
+                listView.post {
+                    listView.requestFocus()
+                    if (focusRow in 0 until listView.count) listView.setSelection(focusRow)
+                }
+            }
+        }
+        render(null)
         setScreen(binding.root)
     }
 

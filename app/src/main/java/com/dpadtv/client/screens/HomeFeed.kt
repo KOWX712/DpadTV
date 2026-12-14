@@ -59,6 +59,16 @@ class HomeFeed(private val host: MainActivity) {
     internal var mediaType = "tv"
     internal var recommendPage = 0
     internal var recommendTag = host.getString(R.string.hot)
+
+    /** 当前选中的自定义栏目 id；null = 内置分类（或还没选过） */
+    internal var activeDoubanCategoryId: String? = null
+
+    /**
+     * 当前栏目已加载但结果为空（比如自定义标签写错）。
+     * 与「还没加载」区分开：空结果也要把首页（含栏目页签）渲染出来，
+     * 否则用户被甩去搜索页、返回又重载同一栏目，换不了栏目。
+     */
+    internal var recommendLoadedEmpty = false
     internal var isLoadingMore = false
     internal var noMoreRecommend = false
     internal var suppressAutoLoad = false
@@ -769,7 +779,49 @@ class HomeFeed(private val host: MainActivity) {
 
     internal fun showRecommend(): Unit = host.run {
         currentScreen = "recommend"
-        if (recommendItems.isEmpty()) {
+        // 自定义栏目（设置里配置）：非空时覆盖内置分类，留空恢复内置。
+        // 先把当前选中项对齐到栏目列表，再决定要不要重新加载——
+        // 否则从设置改完栏目回来，首页还停在旧栏目/旧标签的数据上。
+        val doubanCategories = prefs.doubanCategories()
+        if (doubanCategories.isNotEmpty()) {
+            val active = doubanCategories.firstOrNull { it.id == activeDoubanCategoryId }
+                ?: doubanCategories.first()
+            if (active.id != activeDoubanCategoryId ||
+                active.type != mediaType || active.tag != recommendTag
+            ) {
+                // 选中栏目被删/改了标签，或还没选过：切到对齐后的栏目重新加载
+                // 已加载为空也算有旧数据：标签改了就必须重载，不能停在旧的空状态
+                val stale = (recommendItems.isNotEmpty() || recommendLoadedEmpty) &&
+                    (active.type != mediaType || active.tag != recommendTag)
+                activeDoubanCategoryId = active.id
+                mediaType = active.type
+                recommendTag = active.tag
+                if (stale) {
+                    recommendItems = emptyList()
+                    recommendLoadedEmpty = false
+                    recommendPage = 0
+                    noMoreRecommend = false
+                    isLoadingMore = false
+                }
+            }
+        } else {
+            activeDoubanCategoryId = null
+            // 清空自定义栏目后若还停在自定义标签上，回到内置的剧集·热门
+            val builtin = (mediaType == "movie" && recommendTag == getString(R.string.hot)) ||
+                (mediaType == "tv" && recommendTag == getString(R.string.hot)) ||
+                (mediaType == "anime" && recommendTag == getString(R.string.anime)) ||
+                (mediaType == "show" && recommendTag == getString(R.string.show))
+            if (!builtin) {
+                mediaType = "tv"
+                recommendTag = getString(R.string.hot)
+                recommendItems = emptyList()
+                recommendLoadedEmpty = false
+                recommendPage = 0
+                noMoreRecommend = false
+                isLoadingMore = false
+            }
+        }
+        if (recommendItems.isEmpty() && !recommendLoadedEmpty) {
             loadRecommend()
             return
         }
@@ -788,9 +840,18 @@ class HomeFeed(private val host: MainActivity) {
         // 不能直接补到末尾（那会变成「设置 动漫」这种怪顺序）
         val order = HomeBar.merge(prefs.homeBarOrder())
         var toolsDividerAdded = false
+        // 自定义栏目按设置里的顺序排在最前，替代内置分类页签；工具按钮照旧
+        for (category in doubanCategories) {
+            addNavTab(bar, category.name, category.id == activeDoubanCategoryId) {
+                if (category.id != activeDoubanCategoryId) {
+                    switchCategory(category.type, category.tag, category.id)
+                }
+            }
+        }
         for (id in order) {
             if (hiddenIds.contains(id)) continue
             val isCategory = id == "movie" || id == "tv" || id == "anime" || id == "show"
+            if (isCategory && doubanCategories.isNotEmpty()) continue
             // 分类组和工具组之间加一根竖线，视觉上分成两段
             if (!isCategory && !toolsDividerAdded && bar.isNotEmpty()) {
                 bar.addView(ItemHomeDividerBinding.inflate(layoutInflater, bar, false).root)
@@ -827,14 +888,19 @@ class HomeFeed(private val host: MainActivity) {
         homeBar = bar
 
         // 只保留「这一屏是什么」，去掉原来的「第 N 批 / 共 M 条」——那是调试信息
-        val sectionName = when (mediaType) {
-            "show" -> getString(R.string.douban_show)
-            "anime" -> getString(R.string.douban_anime)
-            "tv" -> getString(R.string.douban_tv, recommendTag)
+        val activeCategory = doubanCategories.firstOrNull { it.id == activeDoubanCategoryId }
+        val sectionName = when {
+            activeCategory != null -> getString(R.string.douban_custom_section, activeCategory.name)
+            mediaType == "show" -> getString(R.string.douban_show)
+            mediaType == "anime" -> getString(R.string.douban_anime)
+            mediaType == "tv" -> getString(R.string.douban_tv, recommendTag)
             else -> getString(R.string.douban_movie, recommendTag)
         }
-        binding.recommendSection.root.text =
+        binding.recommendSection.root.text = if (recommendLoadedEmpty) {
+            getString(R.string.recommend_empty, sectionName)
+        } else {
             getString(R.string.section_count, sectionName, recommendItems.size)
+        }
 
         val grid = binding.recommendGrid
         grid.adapter = recommendAdapter()
@@ -890,14 +956,21 @@ class HomeFeed(private val host: MainActivity) {
         }
 
         setScreen(binding.root)
-        grid.requestFocus()
+        if (recommendLoadedEmpty) {
+            // 空状态下网格没东西可聚焦：焦点落在当前栏目页签上，左右就能换栏目
+            (bar.findViewWithTag<View>(TAG_ACTIVE_TAB) ?: firstFocusable(bar))?.requestFocus()
+        } else {
+            grid.requestFocus()
+        }
     }
 
     /** 切换首页分类：抽出来是因为三个页签的点击逻辑原本各写了一遍 */
-    internal fun switchCategory(type: String, tag: String): Unit = host.run {
+    internal fun switchCategory(type: String, tag: String, categoryId: String? = null): Unit = host.run {
         mediaType = type
         recommendTag = tag
+        activeDoubanCategoryId = categoryId
         recommendItems = emptyList()
+        recommendLoadedEmpty = false
         recommendPage = 0
         noMoreRecommend = false
         isLoadingMore = false
@@ -917,10 +990,15 @@ class HomeFeed(private val host: MainActivity) {
                     noMoreRecommend = true
                     toast(getString(R.string.no_more))
                 } else {
-                    toast(getString(R.string.recommend_fallback))
-                    showHome()
+                    // 空结果（多半是自定义标签没内容）：留在首页渲染空状态，
+                    // 栏目页签还在，用户能直接换栏目，而不是被甩去搜索页
+                    recommendItems = emptyList()
+                    recommendLoadedEmpty = true
+                    noMoreRecommend = true
+                    showRecommend()
                 }
             } else {
+                recommendLoadedEmpty = false
                 recommendItems = if (more) recommendItems + items else items
                 recommendPage = page
                 // 追加时记住当前滚动位置，重建网格后回到原处，避免"跳回顶部"又触发加载
