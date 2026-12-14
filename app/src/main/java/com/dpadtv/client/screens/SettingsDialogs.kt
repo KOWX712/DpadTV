@@ -235,7 +235,7 @@ class SettingsDialogs(private val host: MainActivity) {
      * 自定义豆瓣推荐栏目：栏目名 + 电影/剧集 + 豆瓣标签，按列表顺序在首页顶部展示。
      * 留空即沿用内置分类；编辑走 inputPage / 弹窗，与其它设置页同一套交互。
      */
-    internal fun showDoubanCategorySettings() = host.run {
+    internal fun showDoubanCategorySettings(): Unit = host.run {
         currentScreen = "doubancategories"
         val categories = prefs.doubanCategories()
         val binding = ScreenDoubanCategoriesBinding.inflate(layoutInflater)

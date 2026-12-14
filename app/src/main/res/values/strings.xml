@@ -200,7 +200,7 @@
     <string name="loading_more">加载更多…</string>
     <string name="loading_recommend">正在加载推荐…</string>
     <string name="no_more">已经到底了</string>
-    <string name="recommend_fallback">没取到推荐，直接用搜索吧</string>
+    <string name="recommend_empty">%1$s  ·  没取到内容，换个栏目试试</string>
     <string name="unnamed">未命名</string>
     <string name="favorites">收藏夹</string>
     <string name="no_favorites">还没有收藏</string>

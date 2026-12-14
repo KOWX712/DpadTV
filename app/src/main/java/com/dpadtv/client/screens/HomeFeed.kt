@@ -62,6 +62,13 @@ class HomeFeed(private val host: MainActivity) {
 
     /** 当前选中的自定义栏目 id；null = 内置分类（或还没选过） */
     internal var activeDoubanCategoryId: String? = null
+
+    /**
+     * 当前栏目已加载但结果为空（比如自定义标签写错）。
+     * 与「还没加载」区分开：空结果也要把首页（含栏目页签）渲染出来，
+     * 否则用户被甩去搜索页、返回又重载同一栏目，换不了栏目。
+     */
+    internal var recommendLoadedEmpty = false
     internal var isLoadingMore = false
     internal var noMoreRecommend = false
     internal var suppressAutoLoad = false
@@ -783,13 +790,15 @@ class HomeFeed(private val host: MainActivity) {
                 active.type != mediaType || active.tag != recommendTag
             ) {
                 // 选中栏目被删/改了标签，或还没选过：切到对齐后的栏目重新加载
-                val stale = recommendItems.isNotEmpty() &&
+                // 已加载为空也算有旧数据：标签改了就必须重载，不能停在旧的空状态
+                val stale = (recommendItems.isNotEmpty() || recommendLoadedEmpty) &&
                     (active.type != mediaType || active.tag != recommendTag)
                 activeDoubanCategoryId = active.id
                 mediaType = active.type
                 recommendTag = active.tag
                 if (stale) {
                     recommendItems = emptyList()
+                    recommendLoadedEmpty = false
                     recommendPage = 0
                     noMoreRecommend = false
                     isLoadingMore = false
@@ -806,12 +815,13 @@ class HomeFeed(private val host: MainActivity) {
                 mediaType = "tv"
                 recommendTag = getString(R.string.hot)
                 recommendItems = emptyList()
+                recommendLoadedEmpty = false
                 recommendPage = 0
                 noMoreRecommend = false
                 isLoadingMore = false
             }
         }
-        if (recommendItems.isEmpty()) {
+        if (recommendItems.isEmpty() && !recommendLoadedEmpty) {
             loadRecommend()
             return
         }
@@ -886,8 +896,11 @@ class HomeFeed(private val host: MainActivity) {
             mediaType == "tv" -> getString(R.string.douban_tv, recommendTag)
             else -> getString(R.string.douban_movie, recommendTag)
         }
-        binding.recommendSection.root.text =
+        binding.recommendSection.root.text = if (recommendLoadedEmpty) {
+            getString(R.string.recommend_empty, sectionName)
+        } else {
             getString(R.string.section_count, sectionName, recommendItems.size)
+        }
 
         val grid = binding.recommendGrid
         grid.adapter = recommendAdapter()
@@ -943,7 +956,12 @@ class HomeFeed(private val host: MainActivity) {
         }
 
         setScreen(binding.root)
-        grid.requestFocus()
+        if (recommendLoadedEmpty) {
+            // 空状态下网格没东西可聚焦：焦点落在当前栏目页签上，左右就能换栏目
+            (bar.findViewWithTag<View>(TAG_ACTIVE_TAB) ?: firstFocusable(bar))?.requestFocus()
+        } else {
+            grid.requestFocus()
+        }
     }
 
     /** 切换首页分类：抽出来是因为三个页签的点击逻辑原本各写了一遍 */
@@ -952,6 +970,7 @@ class HomeFeed(private val host: MainActivity) {
         recommendTag = tag
         activeDoubanCategoryId = categoryId
         recommendItems = emptyList()
+        recommendLoadedEmpty = false
         recommendPage = 0
         noMoreRecommend = false
         isLoadingMore = false
@@ -971,10 +990,15 @@ class HomeFeed(private val host: MainActivity) {
                     noMoreRecommend = true
                     toast(getString(R.string.no_more))
                 } else {
-                    toast(getString(R.string.recommend_fallback))
-                    showHome()
+                    // 空结果（多半是自定义标签没内容）：留在首页渲染空状态，
+                    // 栏目页签还在，用户能直接换栏目，而不是被甩去搜索页
+                    recommendItems = emptyList()
+                    recommendLoadedEmpty = true
+                    noMoreRecommend = true
+                    showRecommend()
                 }
             } else {
+                recommendLoadedEmpty = false
                 recommendItems = if (more) recommendItems + items else items
                 recommendPage = page
                 // 追加时记住当前滚动位置，重建网格后回到原处，避免"跳回顶部"又触发加载
