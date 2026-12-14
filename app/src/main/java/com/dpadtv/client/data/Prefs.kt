@@ -468,6 +468,49 @@ class Prefs(ctx: Context) {
         sp.edit { putString("home_bar_hidden", ids.joinToString(",")) }
     }
 
+    /* ------------------------------------------------------- 自定义推荐栏目 */
+
+    /**
+     * 首页豆瓣推荐的自定义栏目（栏目名 + 电影/剧集 + 豆瓣标签）。
+     * 空列表 = 使用内置分类；非空时首页顶部按此顺序展示栏目并覆盖内置分类。
+     * 后端 /api/douban 的 tag 本就透传，所以栏目只需存在本机。
+     */
+    fun doubanCategories(): MutableList<DoubanCategory> {
+        val text = sp.getString("douban_categories", "[]") ?: "[]"
+        val raw = ArrayList<DoubanCategory>()
+        try {
+            val arr = JSONArray(text)
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { o ->
+                    raw.add(
+                        DoubanCategory(
+                            id = o.optString("id", ""),
+                            name = o.optString("name", ""),
+                            type = o.optString("type", "movie"),
+                            tag = o.optString("tag", ""),
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return DoubanCategories.normalize(raw).toMutableList()
+    }
+
+    fun saveDoubanCategories(list: List<DoubanCategory>) {
+        val arr = JSONArray()
+        DoubanCategories.normalize(list).forEach { c ->
+            arr.put(
+                JSONObject()
+                    .put("id", c.id)
+                    .put("name", c.name)
+                    .put("type", c.type)
+                    .put("tag", c.tag)
+            )
+        }
+        sp.edit { putString("douban_categories", arr.toString()) }
+    }
+
     /** 给某条历史补封面（历史页自动补图用） */
     fun updateHistoryCover(playUrl: String, cover: String) {
         val list = history()
@@ -511,6 +554,43 @@ object HomeBar {
         "sources" -> context.getString(R.string.source)
         "setup" -> context.getString(R.string.settings)
         else -> id
+    }
+}
+
+/** 首页豆瓣推荐的一个自定义栏目：展示名 + 类型（movie/tv）+ 豆瓣标签。 */
+data class DoubanCategory(
+    val id: String,
+    val name: String,
+    val type: String,
+    val tag: String,
+)
+
+object DoubanCategories {
+    /** 栏目过多会把设置页和首页顶部都撑爆，与后端 tag 上限一起做硬约束 */
+    const val MAX_CATEGORIES = 20
+    const val NAME_MAX_LENGTH = 12
+    const val TAG_MAX_LENGTH = 20
+
+    /**
+     * 归一化持久化的栏目列表：剔除空名称/空标签、限长、类型只认 tv（其余按电影）、
+     * id 去重（缺 id 时用 type:tag 兜底），最多保留 [MAX_CATEGORIES] 个。
+     */
+    fun normalize(input: List<DoubanCategory>): List<DoubanCategory> {
+        val out = ArrayList<DoubanCategory>()
+        val seen = HashSet<String>()
+        for (item in input) {
+            if (out.size >= MAX_CATEGORIES) break
+            val name = item.name.trim().take(NAME_MAX_LENGTH)
+            val tag = item.tag.trim().take(TAG_MAX_LENGTH)
+            if (name.isEmpty() || tag.isEmpty()) continue
+            val type = if (item.type == "tv") "tv" else "movie"
+            val base = item.id.trim().take(40).ifEmpty { "$type:$tag" }
+            var id = base
+            var suffix = 2
+            while (!seen.add(id)) id = "$base#${suffix++}"
+            out.add(DoubanCategory(id, name, type, tag))
+        }
+        return out
     }
 }
 

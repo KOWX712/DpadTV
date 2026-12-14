@@ -160,11 +160,11 @@ class MainActivity : ComponentActivity() {
                 // 首页不再直接退出：卡片 → 顶部按钮 → 退出确认，逐级退
                 "recommend" -> backFromRecommend()
                 // 导入流程内的页面：逐级退回上一级，而不是退出 App
-                "input" -> showAddSource()
+                "input" -> inputBackTo()
                 "manualadd" -> showAddSource()
                 "addsource" -> showSources()
                 "import" -> showSources()
-                "homebar", "playsettings" -> showSetup()
+                "homebar", "playsettings", "doubancategories" -> showSetup()
                 "boot" -> finish()
                 else -> showRecommend()
             }
@@ -337,6 +337,9 @@ class MainActivity : ComponentActivity() {
     /** 片源管理是从哪进来的：设置页或首页，返回时回到原处 */
     internal var sourcesOrigin = "home"
 
+    /** 输入页的返回目标：inputPage 每次打开时写入，硬件返回键与页内返回按钮一致 */
+    internal var inputBackTo: () -> Unit = { showAddSource() }
+
     /** 首页顶部按钮栏；用来拦截左右键，避免焦点跑到栏外 */
     internal var homeBar: LinearLayout? = null
 
@@ -372,6 +375,7 @@ class MainActivity : ComponentActivity() {
 
     /* settingsDialogs 方法派发 */
     internal fun showHomeBarSettings() = settingsDialogs.showHomeBarSettings()
+    internal fun showDoubanCategorySettings() = settingsDialogs.showDoubanCategorySettings()
     internal fun showClearCache() = settingsDialogs.showClearCache()
     internal fun chooseOption(title: String, options: List<String>, current: Int, onPick: (Int) -> Unit) =
         settingsDialogs.chooseOption(title, options, current, onPick)

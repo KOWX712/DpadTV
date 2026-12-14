@@ -337,6 +337,12 @@ class BootSetup(private val host: MainActivity) {
         }
         bindRow(binding.rowPlayback, host.getString(R.string.playback_settings), playSettingsSummary()) { showPlaySettings() }
         bindRow(binding.rowHomeBar, host.getString(R.string.homebar_settings)) { showHomeBarSettings() }
+        val doubanCategoryCount = prefs.doubanCategories().size
+        bindRow(
+            binding.rowDoubanCategories, host.getString(R.string.douban_categories_settings),
+            if (doubanCategoryCount == 0) host.getString(R.string.douban_categories_builtin)
+            else host.getString(R.string.douban_categories_count, doubanCategoryCount)
+        ) { showDoubanCategorySettings() }
         bindRow(
             binding.rowUpdateBanner, host.getString(R.string.update_banner_setting),
             if (prefs.updateBannerEnabled) host.getString(R.string.on) else host.getString(R.string.off)
@@ -371,6 +377,7 @@ class BootSetup(private val host: MainActivity) {
         onOk: (String) -> Unit,
     ): Unit = host.run {
         currentScreen = "input"
+        inputBackTo = backTo
         val binding = ScreenInputBinding.inflate(layoutInflater)
         binding.inputTitle.text = title
         binding.inputBack.setOnClickListener { backTo() }

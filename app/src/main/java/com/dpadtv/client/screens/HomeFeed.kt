@@ -59,6 +59,9 @@ class HomeFeed(private val host: MainActivity) {
     internal var mediaType = "tv"
     internal var recommendPage = 0
     internal var recommendTag = host.getString(R.string.hot)
+
+    /** 当前选中的自定义栏目 id；null = 内置分类（或还没选过） */
+    internal var activeDoubanCategoryId: String? = null
     internal var isLoadingMore = false
     internal var noMoreRecommend = false
     internal var suppressAutoLoad = false
@@ -769,6 +772,45 @@ class HomeFeed(private val host: MainActivity) {
 
     internal fun showRecommend(): Unit = host.run {
         currentScreen = "recommend"
+        // 自定义栏目（设置里配置）：非空时覆盖内置分类，留空恢复内置。
+        // 先把当前选中项对齐到栏目列表，再决定要不要重新加载——
+        // 否则从设置改完栏目回来，首页还停在旧栏目/旧标签的数据上。
+        val doubanCategories = prefs.doubanCategories()
+        if (doubanCategories.isNotEmpty()) {
+            val active = doubanCategories.firstOrNull { it.id == activeDoubanCategoryId }
+                ?: doubanCategories.first()
+            if (active.id != activeDoubanCategoryId ||
+                active.type != mediaType || active.tag != recommendTag
+            ) {
+                // 选中栏目被删/改了标签，或还没选过：切到对齐后的栏目重新加载
+                val stale = recommendItems.isNotEmpty() &&
+                    (active.type != mediaType || active.tag != recommendTag)
+                activeDoubanCategoryId = active.id
+                mediaType = active.type
+                recommendTag = active.tag
+                if (stale) {
+                    recommendItems = emptyList()
+                    recommendPage = 0
+                    noMoreRecommend = false
+                    isLoadingMore = false
+                }
+            }
+        } else {
+            activeDoubanCategoryId = null
+            // 清空自定义栏目后若还停在自定义标签上，回到内置的剧集·热门
+            val builtin = (mediaType == "movie" && recommendTag == getString(R.string.hot)) ||
+                (mediaType == "tv" && recommendTag == getString(R.string.hot)) ||
+                (mediaType == "anime" && recommendTag == getString(R.string.anime)) ||
+                (mediaType == "show" && recommendTag == getString(R.string.show))
+            if (!builtin) {
+                mediaType = "tv"
+                recommendTag = getString(R.string.hot)
+                recommendItems = emptyList()
+                recommendPage = 0
+                noMoreRecommend = false
+                isLoadingMore = false
+            }
+        }
         if (recommendItems.isEmpty()) {
             loadRecommend()
             return
@@ -788,9 +830,18 @@ class HomeFeed(private val host: MainActivity) {
         // 不能直接补到末尾（那会变成「设置 动漫」这种怪顺序）
         val order = HomeBar.merge(prefs.homeBarOrder())
         var toolsDividerAdded = false
+        // 自定义栏目按设置里的顺序排在最前，替代内置分类页签；工具按钮照旧
+        for (category in doubanCategories) {
+            addNavTab(bar, category.name, category.id == activeDoubanCategoryId) {
+                if (category.id != activeDoubanCategoryId) {
+                    switchCategory(category.type, category.tag, category.id)
+                }
+            }
+        }
         for (id in order) {
             if (hiddenIds.contains(id)) continue
             val isCategory = id == "movie" || id == "tv" || id == "anime" || id == "show"
+            if (isCategory && doubanCategories.isNotEmpty()) continue
             // 分类组和工具组之间加一根竖线，视觉上分成两段
             if (!isCategory && !toolsDividerAdded && bar.isNotEmpty()) {
                 bar.addView(ItemHomeDividerBinding.inflate(layoutInflater, bar, false).root)
@@ -827,10 +878,12 @@ class HomeFeed(private val host: MainActivity) {
         homeBar = bar
 
         // 只保留「这一屏是什么」，去掉原来的「第 N 批 / 共 M 条」——那是调试信息
-        val sectionName = when (mediaType) {
-            "show" -> getString(R.string.douban_show)
-            "anime" -> getString(R.string.douban_anime)
-            "tv" -> getString(R.string.douban_tv, recommendTag)
+        val activeCategory = doubanCategories.firstOrNull { it.id == activeDoubanCategoryId }
+        val sectionName = when {
+            activeCategory != null -> getString(R.string.douban_custom_section, activeCategory.name)
+            mediaType == "show" -> getString(R.string.douban_show)
+            mediaType == "anime" -> getString(R.string.douban_anime)
+            mediaType == "tv" -> getString(R.string.douban_tv, recommendTag)
             else -> getString(R.string.douban_movie, recommendTag)
         }
         binding.recommendSection.root.text =
@@ -894,9 +947,10 @@ class HomeFeed(private val host: MainActivity) {
     }
 
     /** 切换首页分类：抽出来是因为三个页签的点击逻辑原本各写了一遍 */
-    internal fun switchCategory(type: String, tag: String): Unit = host.run {
+    internal fun switchCategory(type: String, tag: String, categoryId: String? = null): Unit = host.run {
         mediaType = type
         recommendTag = tag
+        activeDoubanCategoryId = categoryId
         recommendItems = emptyList()
         recommendPage = 0
         noMoreRecommend = false
