@@ -418,7 +418,8 @@ class SettingsDialogs(private val host: MainActivity) {
                 when {
                     categoryIdx in categories.indices -> editCategory(categoryIdx)
                     categoryIdx == categories.size &&
-                        categories.size < DoubanCategories.MAX_CATEGORIES -> addCategory()
+                            categories.size < DoubanCategories.MAX_CATEGORIES -> addCategory()
+
                     categories.isNotEmpty() -> clearCategories()
                     else -> addCategory()
                 }

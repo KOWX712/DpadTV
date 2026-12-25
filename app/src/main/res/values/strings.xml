@@ -46,9 +46,11 @@
     <string name="picker_title">%1$s  ·  共 %2$d 集  ·  返回键关闭</string>
     <string name="auto_play_episode">自动播放：第 %1$d 集</string>
     <string name="live_reconnecting">直播不稳，正在重连（%1$d/8）…</string>
+    <string name="vod_reconnecting">播放不稳，正在重试（%1$d/%2$d）…</string>
     <string name="decode_failed">解码失败：这个片源可能是 H.265 / 不支持的编码</string>
     <string name="live_channel_unreachable">%1$s 连不上 · 按左右键换台</string>
     <string name="playback_failed">播放失败：%1$s</string>
+    <string name="playback_error_http">HTTP %1$d（%2$s）</string>
     <string name="error_hint_menu">%1$s  ·  按菜单键换集或换源</string>
     <string name="resume_from">从上次位置继续（%1$s）</string>
     <string name="fast_forward">快进</string>

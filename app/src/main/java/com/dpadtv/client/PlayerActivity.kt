@@ -184,7 +184,7 @@ class PlayerActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE,
                 -> {
-                if (p.isPlaying) p.pause() else p.play()
+                session.togglePlayPause()
                 chrome.showProgress()
                 true
             }
@@ -232,16 +232,20 @@ class PlayerActivity : ComponentActivity() {
             }
 
             KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                if (p.hasNextMediaItem()) {
-                    p.seekToNextMediaItem()
+                if (session.isLive) {
+                    session.switchLiveChannel(1)
+                } else if (p.hasNextMediaItem()) {
+                    session.jumpToItem(session.currentIndex + 1)
                     chrome.showProgress()
                 }
                 true
             }
 
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                if (p.hasPreviousMediaItem()) {
-                    p.seekToPreviousMediaItem()
+                if (session.isLive) {
+                    session.switchLiveChannel(-1)
+                } else if (p.hasPreviousMediaItem()) {
+                    session.jumpToItem(session.currentIndex - 1)
                     chrome.showProgress()
                 }
                 true
@@ -253,23 +257,19 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        session.persistProgress()
-        session.player?.pause()
+        session.onStop()
         tvSyncScope.launch { runCatching { TvHomeBridge(this@PlayerActivity).sync() } }
     }
 
     override fun onDestroy() {
         tvSyncScope.cancel()
-        handler.removeCallbacks(session.saveTick)
         handler.removeCallbacks(chrome.uiTick)
         handler.removeCallbacks(chrome.hideUi)
         handler.removeCallbacks(chrome.speedTick)
         handler.removeCallbacks(chrome.hideActions)
-        handler.removeCallbacks(session.clearPendingSeek)
         handler.removeCallbacks(chrome.hideSeekHint)
         handler.removeCallbacks(chrome.hideTitle)
-        session.player?.release()
-        session.player = null
+        session.release()
         super.onDestroy()
     }
 }

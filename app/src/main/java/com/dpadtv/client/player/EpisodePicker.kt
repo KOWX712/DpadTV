@@ -87,9 +87,8 @@ class EpisodePicker(private val host: PlayerActivity) {
             }
         }
         pickerGrid.setOnItemClickListener { _, _, position, _ ->
-            if (position != session.currentIndex) {
-                session.player?.seekTo(position, 0L)
-                session.player?.play()
+            if (position != session.currentIndex || session.hasError) {
+                session.jumpToItem(position)
             }
             hideEpisodePicker()
         }

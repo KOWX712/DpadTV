@@ -792,7 +792,7 @@ class HomeFeed(private val host: MainActivity) {
                 // 选中栏目被删/改了标签，或还没选过：切到对齐后的栏目重新加载
                 // 已加载为空也算有旧数据：标签改了就必须重载，不能停在旧的空状态
                 val stale = (recommendItems.isNotEmpty() || recommendLoadedEmpty) &&
-                    (active.type != mediaType || active.tag != recommendTag)
+                        (active.type != mediaType || active.tag != recommendTag)
                 activeDoubanCategoryId = active.id
                 mediaType = active.type
                 recommendTag = active.tag
@@ -808,9 +808,9 @@ class HomeFeed(private val host: MainActivity) {
             activeDoubanCategoryId = null
             // 清空自定义栏目后若还停在自定义标签上，回到内置的剧集·热门
             val builtin = (mediaType == "movie" && recommendTag == getString(R.string.hot)) ||
-                (mediaType == "tv" && recommendTag == getString(R.string.hot)) ||
-                (mediaType == "anime" && recommendTag == getString(R.string.anime)) ||
-                (mediaType == "show" && recommendTag == getString(R.string.show))
+                    (mediaType == "tv" && recommendTag == getString(R.string.hot)) ||
+                    (mediaType == "anime" && recommendTag == getString(R.string.anime)) ||
+                    (mediaType == "show" && recommendTag == getString(R.string.show))
             if (!builtin) {
                 mediaType = "tv"
                 recommendTag = getString(R.string.hot)

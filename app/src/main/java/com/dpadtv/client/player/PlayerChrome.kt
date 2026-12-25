@@ -224,7 +224,7 @@ class PlayerChrome(private val host: PlayerActivity) {
                 actionBar.addView(actionButton(host.getString(R.string.episodes)) { picker.showEpisodePicker() })
                 actionBar.addView(actionButton(host.getString(R.string.prev_episode)) {
                     if (player?.hasPreviousMediaItem() == true) {
-                        player?.seekToPreviousMediaItem()
+                        session.jumpToItem(session.currentIndex - 1)
                     } else {
                         toast(host.getString(R.string.first_episode))
                     }
@@ -232,7 +232,7 @@ class PlayerChrome(private val host: PlayerActivity) {
                 })
                 actionBar.addView(actionButton(host.getString(R.string.next_episode)) {
                     if (player?.hasNextMediaItem() == true) {
-                        player?.seekToNextMediaItem()
+                        session.jumpToItem(session.currentIndex + 1)
                     } else {
                         toast(host.getString(R.string.last_episode))
                     }
@@ -250,15 +250,11 @@ class PlayerChrome(private val host: PlayerActivity) {
         aspectActionBtn = actionButton(aspectLabel()) { showAspectMenu() }
         actionBar.addView(aspectActionBtn)
         actionBar.addView(actionButton(host.getString(R.string.replay)) {
-            player?.seekTo(session.currentIndex, 0L)
-            player?.play()
+            session.replayCurrent()
             showActions()
         })
         actionBar.addView(actionButton(host.getString(R.string.refresh)) {
-            player?.let {
-                it.seekTo(session.currentIndex, it.currentPosition)
-                it.prepare()
-            }
+            session.reloadCurrent()
             toast(host.getString(R.string.reloaded))
             showActions()
         })

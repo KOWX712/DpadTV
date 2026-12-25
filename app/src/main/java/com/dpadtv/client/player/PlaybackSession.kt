@@ -1,5 +1,6 @@
 package com.dpadtv.client.player
 
+import android.util.Log
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
@@ -9,13 +10,17 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import com.dpadtv.client.PlayerActivity
 import com.dpadtv.client.R
 import com.dpadtv.client.data.HistoryEntry
 import com.dpadtv.client.ui.color
 import com.dpadtv.client.util.MeteredDataSource
 import com.dpadtv.client.util.PlaybackCache
+import java.io.IOException
 
 /**
  * 播放会话控制器：ExoPlayer 的创建、播放状态与进度持久化。
@@ -44,8 +49,23 @@ class PlaybackSession(private val host: PlayerActivity) {
     private var fromStart = false
     internal var isLive = false
 
-    /** 直播流断流后自动重连的次数，连上就清零 */
-    private var liveRetry = 0
+    /** 直播/点播自动重连的已尝试次数；直播进 STATE_READY 清零，点播稳定播放 30s 后清零 */
+    private var retryCount = 0
+
+    /** 当前这一集是否至少进入过一次 STATE_READY（用于区分起播即 404 死链与播到一半出错） */
+    private var hasReachedReady = false
+
+    /** 点播连续重试期间保留的目标进度，避免中间某次 prepare 失败把进度冲回 0 */
+    private var vodResumePositionMs = -1L
+
+    /** 挂起中的延迟重连任务：切集、切台、刷新、退后台或销毁时必须取消，防止串台/后台偷播 */
+    private var pendingRetry: Runnable? = null
+
+    private val resetVodRetry = Runnable {
+        retryCount = 0
+        vodResumePositionMs = -1L
+    }
+
     private var cookieHeader = ""
     internal var seekStepMs = 15_000L
     private var coverUrl: String = ""
@@ -61,7 +81,7 @@ class PlaybackSession(private val host: PlayerActivity) {
         cookieHeader = host.intent.getStringExtra(PlayerActivity.EXTRA_COOKIE).orEmpty()
         seekStepMs = prefs.seekStepSeconds.coerceIn(5, 120) * 1000L
         if (com.dpadtv.client.BuildConfig.DEBUG) {
-            android.util.Log.d("DpadTV", "onCreate urls=$urls live=$isLive cookie=${cookieHeader.isNotEmpty()}")
+            Log.d("DpadTV", "onCreate urls=$urls live=$isLive cookie=${cookieHeader.isNotEmpty()}")
         }
     }
 
@@ -104,25 +124,31 @@ class PlaybackSession(private val host: PlayerActivity) {
                     setDefaultRequestProperties(mapOf("Cookie" to cookieHeader))
                 }
             }
+        val networkFactory = MeteredDataSource.Factory(httpFactory, chrome.netSpeedMeter)
         val cacheFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
             .setCache(PlaybackCache.get(host))
-            .setUpstreamDataSourceFactory(MeteredDataSource.Factory(httpFactory, chrome.netSpeedMeter))
+            .setUpstreamDataSourceFactory(networkFactory)
             .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val loadErrorPolicy = PlaybackLoadErrorHandlingPolicy(isLive)
         // 直播不挂磁盘缓存：直播分片写进缓存既没用，分片被回收/304 时还会抛 IO 错，
-        // 表现出来就是正在看的时候突然 ERROR_CODE_IO_UNSPECIFIED
-        val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-            if (isLive) MeteredDataSource.Factory(httpFactory, chrome.netSpeedMeter) else cacheFactory,
-        ).apply {
-            if (isLive) {
-                // HlsMediaSource 默认把播放起点放在「窗口最老端 + 3×分片时长」，
-                // 6 秒分片就是 18 秒 —— 恰好是短窗口的全部内容。一刷新清单就掉出窗口。
-                // 改成离直播边缘 2 秒，并允许以 1.5 倍速追赶、0.9 倍速退让
-                setLiveTargetOffsetMs(2_000L)
-                setLiveMinOffsetMs(1_000L)
-                setLiveMaxOffsetMs(8_000L)
-                setLiveMinSpeed(0.9f)
-                setLiveMaxSpeed(1.5f)
-            }
+        // 表现出来就是正在看的时候突然 ERROR_CODE_IO_UNSPECIFIED。
+        // 点播只缓存媒体分片（.ts/.m4s），HLS 清单（m3u8）与密钥强制走网络直连，
+        // 这样分片签名过期触发 re-prepare() 或点「刷新」时才能真正拿到新鲜的 m3u8。
+        val mediaSourceFactory = if (isLive) {
+            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(networkFactory)
+                .setLoadErrorHandlingPolicy(loadErrorPolicy)
+                .apply {
+                    // HlsMediaSource 默认把播放起点放在「窗口最老端 + 3×分片时长」，
+                    // 6 秒分片就是 18 秒 —— 恰好是短窗口的全部内容。一刷新清单就掉出窗口。
+                    // 改成离直播边缘 2 秒，并允许以 1.5 倍速追赶、0.9 倍速退让
+                    setLiveTargetOffsetMs(2_000L)
+                    setLiveMinOffsetMs(1_000L)
+                    setLiveMaxOffsetMs(8_000L)
+                    setLiveMinSpeed(0.9f)
+                    setLiveMaxSpeed(1.5f)
+                }
+        } else {
+            VodMediaSourceFactory(networkFactory, cacheFactory, loadErrorPolicy)
         }
 
         player = ExoPlayer.Builder(host)
@@ -135,6 +161,29 @@ class PlaybackSession(private val host: PlayerActivity) {
                 // 直播恒为 1.0：上回点播开的 1.5 倍不该带到直播里
                 exo.setPlaybackSpeed(if (isLive) 1f else prefs.playbackSpeed)
                 exo.pauseAtEndOfMediaItems = !prefs.autoNext
+                // 始终记录 HTTP 非 2xx / 放弃加载的底层错误，便于区分 403 签名过期、404 与 503
+                exo.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onLoadError(
+                        eventTime: AnalyticsListener.EventTime,
+                        loadEventInfo: LoadEventInfo,
+                        mediaLoadData: MediaLoadData,
+                        error: IOException,
+                        wasCanceled: Boolean,
+                    ) {
+                        if (wasCanceled || findInvalidResponseCodeException(error) != null) {
+                            Log.w(
+                                "DpadTV",
+                                formatLoadErrorLog(
+                                    isLive = isLive,
+                                    dataType = mediaLoadData.dataType,
+                                    url = loadEventInfo.uri.toString(),
+                                    error = error,
+                                    wasCanceled = wasCanceled,
+                                ),
+                            )
+                        }
+                    }
+                })
                 // 调试包挂 EventLogger：直播这种短窗口源出问题时，光一个错误码没法定位，
                 // 得知道出错前发生了什么（清单刷新 / 分片加载 / 时间轴变化 / seek）。
                 if (com.dpadtv.client.BuildConfig.DEBUG) {
@@ -143,13 +192,13 @@ class PlaybackSession(private val host: PlayerActivity) {
 
                 exo.addListener(object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        cancelPendingRetry()
+                        handler.removeCallbacks(resetVodRetry)
+                        retryCount = 0
+                        hasReachedReady = false
+                        vodResumePositionMs = -1L
                         currentIndex = exo.currentMediaItemIndex
-                        hasError = false
-                        baseText = labelFor(currentIndex)
-                        if (!hasError) {
-                            chrome.titleText.text = baseText
-                            chrome.titleText.setTextColor(host.color(R.color.text))
-                        }
+                        clearErrorUi()
                         chrome.bufferingBox.visibility = View.VISIBLE
                         chrome.updateChrome()
                         // 切集时把片名闪一下：不然自动连播时用户不知道放到第几集了
@@ -160,15 +209,23 @@ class PlaybackSession(private val host: PlayerActivity) {
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
-                        if (playbackState == Player.STATE_READY) liveRetry = 0
+                        if (playbackState == Player.STATE_READY) {
+                            hasReachedReady = true
+                            if (isLive) retryCount = 0
+                            if (hasError) clearErrorUi()
+                        }
                         val buffering = playbackState == Player.STATE_BUFFERING
-                        chrome.bufferingBox.visibility = if (buffering) View.VISIBLE else View.GONE
+                        val retrying = pendingRetry != null
+                        chrome.bufferingBox.visibility = if (buffering || retrying) View.VISIBLE else View.GONE
                         chrome.speedText.visibility = if (buffering) View.VISIBLE else View.GONE
                         handler.removeCallbacks(chrome.speedTick)
                         if (buffering) {
                             handler.post(chrome.speedTick)
                         }
                         if (playbackState == Player.STATE_ENDED) {
+                            handler.removeCallbacks(resetVodRetry)
+                            retryCount = 0
+                            vodResumePositionMs = -1L
                             prefs.clearProgress(currentUrl())
                             // 全部放完后把操作栏亮出来，直接就能选集/换片
                             chrome.showActions()
@@ -177,54 +234,121 @@ class PlaybackSession(private val host: PlayerActivity) {
                     }
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (!isLive) {
+                            handler.removeCallbacks(resetVodRetry)
+                            if (isPlaying && (retryCount > 0 || vodResumePositionMs >= 0L)) {
+                                handler.postDelayed(resetVodRetry, PlaybackRetryPolicy.VOD_RETRY_RESET_MS)
+                            }
+                        }
                         chrome.updatePlayPauseIcon()
                         chrome.updateChrome()
                         // 缓冲时 isPlaying 同样会变 false：那种时刻只要中央的转圈 + 网速，
                         // 不要把进度条和标题也拉起来。只有用户主动暂停才展示控制条。
-                        val pausedByUser = player?.playWhenReady == false
+                        val pausedByUser = player?.playWhenReady == false && pendingRetry == null
                         if (!isPlaying && pausedByUser) chrome.showProgress()
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        // 直播的错误基本都不是「台挂了」，而是分片层面的问题（短窗口滑走、
-                        // 某个分片的编码数据让解析器翻车、临时抖动）。处理原则只有一条：
-                        // 尽快回到直播边缘继续播，别把画面停在错误页上。
-                        //
-                        // 这里最容易搞错的是重连方式：只调 prepare() 会从「出错的那个位置」
-                        // 重新来一遍，而坏分片每次都在同一个位置炸 —— 于是原地重试变成死循环，
-                        // 用户看到的就是「一直在重连、就是连不上」。所以必须先 seekToDefaultPosition()
-                        // 把位置挪到直播边缘，换个分片重来。
-                        if (isLive && !error.errorCodeName.contains("DECODER", true)) {
-                            if (liveRetry >= 8) {
-                                showPlaybackError(error)
-                                return
+                        cancelPendingRetry()
+                        handler.removeCallbacks(resetVodRetry)
+                        val info = inspectPlaybackError(error)
+                        val p = player
+                        val posMs = if (isLive) {
+                            0L
+                        } else if (pendingSeek >= 0L) {
+                            pendingSeek
+                        } else {
+                            p?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        }
+                        val decision = PlaybackRetryPolicy.decide(
+                            isLive = isLive,
+                            info = info,
+                            currentRetries = retryCount,
+                            hasReachedReady = hasReachedReady,
+                        )
+                        if (decision.shouldRetry) {
+                            retryCount = decision.nextAttempt
+                            Log.w(
+                                "DpadTV",
+                                formatPlaybackErrorLog(
+                                    isLive = isLive,
+                                    index = currentIndex,
+                                    positionMs = posMs,
+                                    info = info,
+                                    attemptLabel = "${decision.nextAttempt}/${decision.maxAttempts}",
+                                ),
+                            )
+                            if (!isLive && (posMs > 0L || vodResumePositionMs < 0L)) {
+                                vodResumePositionMs = posMs
                             }
-                            liveRetry++
                             // 前两次几乎无感（用户顶多看到一下缓冲圈），从第三次起才提示
-                            if (liveRetry >= 3) toast(host.getString(R.string.live_reconnecting, liveRetry))
-                            val delay = if (liveRetry == 1) 250L else (600L * liveRetry).coerceAtMost(4_000L)
-                            handler.postDelayed({
-                                val p = player ?: return@postDelayed
-                                // 不能 setMediaItem：那会把整条频道列表替换成单条，
-                                // currentIndex 归零、片名跳回第一个台，上一/下一频道也随之失效
-                                p.prepare()
-                                runCatching { p.seekToDefaultPosition() }
-                                p.playWhenReady = true
-                            }, delay)
+                            if (decision.showToast) {
+                                toast(
+                                    if (isLive) {
+                                        host.getString(R.string.live_reconnecting, decision.nextAttempt)
+                                    } else {
+                                        host.getString(
+                                            R.string.vod_reconnecting,
+                                            decision.nextAttempt,
+                                            decision.maxAttempts,
+                                        )
+                                    },
+                                )
+                            }
+                            chrome.bufferingBox.visibility = View.VISIBLE
+                            chrome.speedText.visibility = View.GONE
+                            val targetIndex = currentIndex
+                            val task = Runnable {
+                                pendingRetry = null
+                                val activePlayer = player ?: return@Runnable
+                                if (currentIndex != targetIndex) return@Runnable
+                                // 不能 setMediaItem：那会把整条列表替换成单条，
+                                // currentIndex 归零、片名跳回第一项，上下集/上下频道随之失效。
+                                // 直播必须 seekToDefaultPosition() 跳回直播边缘，避开坏分片死循环；
+                                // 点播按原进度 seekTo + prepare()，重新拉取新鲜的 m3u8 清单无感续播。
+                                if (isLive) {
+                                    activePlayer.prepare()
+                                    runCatching { activePlayer.seekToDefaultPosition() }
+                                } else {
+                                    val resumePos = vodResumePositionMs.takeIf { it >= 0L }
+                                        ?: activePlayer.currentPosition.coerceAtLeast(0L)
+                                    activePlayer.seekTo(targetIndex, resumePos)
+                                    activePlayer.prepare()
+                                }
+                                activePlayer.playWhenReady = true
+                            }
+                            pendingRetry = task
+                            handler.postDelayed(task, decision.delayMs)
                             return
                         }
-                        showPlaybackError(error)
+                        Log.w(
+                            "DpadTV",
+                            formatPlaybackErrorLog(
+                                isLive = isLive,
+                                index = currentIndex,
+                                positionMs = posMs,
+                                info = info,
+                                attemptLabel = "exhausted($retryCount/${decision.maxAttempts})",
+                            ),
+                            error,
+                        )
+                        showPlaybackError(info)
                     }
 
-                    /** 直播重连次数用尽（或点播出错）：把错误摆到画面上 */
-                    private fun showPlaybackError(error: PlaybackException) {
+                    /** 重连次数用尽（或不可恢复错误）：把带 HTTP 状态码的错误摆到画面上 */
+                    private fun showPlaybackError(info: PlaybackErrorInfo) {
                         val msg = when {
-                            error.errorCodeName.contains("DECODER", true) ->
+                            info.isDecoderError ->
                                 host.getString(R.string.decode_failed)
                             // 直播重试 8 次都连不上，基本就是台挂了/被地区限制，别甩错误码给用户。
                             // 带上频道名，用户才知道是哪个台的问题，切走了也认得回来
                             isLive -> host.getString(R.string.live_channel_unreachable, nameOf(currentIndex))
-                            else -> host.getString(R.string.playback_failed, error.errorCodeName)
+                            else -> host.getString(
+                                R.string.playback_failed,
+                                formatErrorDetail(info) { status, codeName ->
+                                    host.getString(R.string.playback_error_http, status, codeName)
+                                },
+                            )
                         }
                         hasError = true
                         // 直播已经有左右键切台，不再提「按菜单键换集」
@@ -272,16 +396,131 @@ class PlaybackSession(private val host: PlayerActivity) {
         return factory
     }
 
-    /* ------------------------------------------------------------ 进度与退出 */
+    /* ------------------------------------------------------------ 恢复、进度与退出 */
+
+    private fun clearErrorUi() {
+        hasError = false
+        baseText = labelFor(currentIndex)
+        chrome.titleText.text = baseText
+        chrome.titleText.setTextColor(host.color(R.color.text))
+    }
+
+    internal fun cancelPendingRetry() {
+        pendingRetry?.let { handler.removeCallbacks(it) }
+        pendingRetry = null
+    }
+
+    internal fun onStop() {
+        persistProgress()
+        val hadPendingRetry = pendingRetry != null
+        cancelPendingRetry()
+        handler.removeCallbacks(resetVodRetry)
+        if (hadPendingRetry) {
+            chrome.bufferingBox.visibility = View.GONE
+            chrome.speedText.visibility = View.GONE
+        }
+        player?.pause()
+    }
+
+    internal fun release() {
+        cancelPendingRetry()
+        handler.removeCallbacks(resetVodRetry)
+        handler.removeCallbacks(saveTick)
+        handler.removeCallbacks(clearPendingSeek)
+        player?.release()
+        player = null
+    }
+
+    /** OK 键暂停/播放：处于出错后的 IDLE 或等待重连时，直接触发立刻重试 */
+    internal fun togglePlayPause() {
+        val p = player ?: return
+        if (pendingRetry != null || p.playbackState == Player.STATE_IDLE) {
+            reloadCurrent()
+            return
+        }
+        if (p.isPlaying) p.pause() else p.play()
+    }
+
+    /**
+     * 刷新当前条目：必须先 stop() 再 prepare()，否则 ExoPlayer 在非 IDLE 状态下会把 prepare() 当成空操作。
+     * 点播保留当前进度重拉 m3u8 清单，直播回到直播边缘。
+     */
+    internal fun reloadCurrent() {
+        val p = player ?: return
+        cancelPendingRetry()
+        handler.removeCallbacks(resetVodRetry)
+        retryCount = 0
+        hasReachedReady = false
+        val pos = if (isLive) {
+            0L
+        } else {
+            vodResumePositionMs.takeIf { it >= 0L }
+                ?: p.currentPosition.coerceAtLeast(0L)
+        }
+        vodResumePositionMs = -1L
+        clearErrorUi()
+        p.stop()
+        if (isLive) {
+            p.prepare()
+            runCatching { p.seekToDefaultPosition() }
+        } else {
+            p.seekTo(currentIndex, pos)
+            p.prepare()
+        }
+        p.playWhenReady = true
+        chrome.bufferingBox.visibility = View.VISIBLE
+        chrome.updateChrome()
+    }
+
+    /** 重播当前集：出错进入 IDLE 后也能重新 prepare() 从头起播 */
+    internal fun replayCurrent() {
+        val p = player ?: return
+        cancelPendingRetry()
+        handler.removeCallbacks(resetVodRetry)
+        retryCount = 0
+        hasReachedReady = false
+        vodResumePositionMs = -1L
+        clearErrorUi()
+        p.seekTo(currentIndex, 0L)
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
+        p.playWhenReady = true
+        chrome.updateChrome()
+    }
+
+    /** 跳转到指定集（选集面板 / 上一集 / 下一集）：出错处于 IDLE 时补调 prepare() 恢复播放 */
+    internal fun jumpToItem(index: Int) {
+        val p = player ?: return
+        if (index !in urls.indices) return
+        cancelPendingRetry()
+        handler.removeCallbacks(resetVodRetry)
+        retryCount = 0
+        hasReachedReady = false
+        vodResumePositionMs = -1L
+        clearErrorUi()
+        p.seekTo(index, 0L)
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
+        p.playWhenReady = true
+        chrome.bufferingBox.visibility = View.VISIBLE
+        chrome.updateChrome()
+    }
 
     internal fun seekBy(deltaMs: Long) {
         val p = player ?: return
+        cancelPendingRetry()
+        handler.removeCallbacks(resetVodRetry)
+        retryCount = 0
+        vodResumePositionMs = -1L
+        if (hasError) clearErrorUi()
         val dur = p.duration.coerceAtLeast(0)
         val base = if (pendingSeek >= 0) pendingSeek else p.currentPosition
         val raw = base + deltaMs
         val target = if (dur > 0) raw.coerceIn(0, dur) else raw.coerceAtLeast(0)
         pendingSeek = target
         p.seekTo(target)
+        if (p.playbackState == Player.STATE_IDLE) {
+            p.prepare()
+            p.playWhenReady = true
+        }
         handler.removeCallbacks(clearPendingSeek)
         handler.postDelayed(clearPendingSeek, 1_500)
         chrome.showProgress()
@@ -329,7 +568,7 @@ class PlaybackSession(private val host: PlayerActivity) {
 
     /**
      * 直播切台。播放列表在直播场景下就是频道列表（MainActivity.playLive 传的整表），
-     * 所以直接 seekTo + prepare 即可；切台后重试计数清零，别把上一个台的失败次数带过来。
+     * 所以直接 seekTo 即可；切台后重试计数清零，别把上一个台的失败次数带过来。
      */
     internal fun switchLiveChannel(delta: Int) {
         val p = player ?: return
@@ -338,14 +577,16 @@ class PlaybackSession(private val host: PlayerActivity) {
             toast(if (delta > 0) host.getString(R.string.last_channel) else host.getString(R.string.first_channel))
             return
         }
-        liveRetry = 0
-        hasError = false
-        chrome.titleText.setTextColor(host.color(R.color.text))
-        // 只 seekTo：播放器已 prepared，切 item 会自动重新准备。
-        // 再补一次 prepare() 会把刚发起的加载取消掉重建，HLS 加载器会抛
-        // UnexpectedLoaderException: IllegalArgumentException（表面又是「流中断」）
+        cancelPendingRetry()
+        retryCount = 0
+        hasReachedReady = false
+        clearErrorUi()
+        // 播放器已 prepared 时只 seekTo：切 item 会自动重新准备；若再补调 prepare()
+        // 会把刚发起的加载取消掉重建，HLS 加载器会抛 UnexpectedLoaderException。
+        // 只有前一个台重连耗尽退到 STATE_IDLE 时，才需要补一次 prepare() 拉起新台。
         p.playWhenReady = true
         p.seekTo(target, 0L)
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
         chrome.bufferingBox.visibility = View.VISIBLE
         toast(if (delta > 0) host.getString(R.string.next_channel, nameOf(target)) else host.getString(R.string.prev_channel, nameOf(target)))
         chrome.showProgress()

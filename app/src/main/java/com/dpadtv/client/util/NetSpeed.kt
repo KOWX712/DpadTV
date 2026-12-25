@@ -80,6 +80,8 @@ class MeteredDataSource(
 
     override fun getUri(): android.net.Uri? = upstream.uri
 
+    override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
+
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         val t0 = SystemClock.elapsedRealtime()
         val n = upstream.read(buffer, offset, length)
