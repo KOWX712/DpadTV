@@ -119,7 +119,9 @@ class HistoryCards(private val host: MainActivity) {
     }
 
     internal fun resume(h: HistoryEntry) = host.run {
-        if (h.itemUrls.size > 1 && h.episodeIndex in h.itemUrls.indices) {
+        // 单集电影也走 playFromList：play(playUrl, h.title) 会把「片名 · HD中字」
+        // 当 seriesTitle 传进播放器，续播落盘后覆盖真正的片名，跨源去重随之失效
+        if (h.itemUrls.isNotEmpty() && h.episodeIndex in h.itemUrls.indices) {
             playFromList(
                 urls = h.itemUrls,
                 index = h.episodeIndex,
@@ -128,7 +130,12 @@ class HistoryCards(private val host: MainActivity) {
                 itemTitles = h.itemTitles,
             )
         } else {
-            play(h.playUrl, h.title)
+            playFromList(
+                urls = listOf(h.playUrl),
+                index = 0,
+                title = h.seriesTitle.ifEmpty { h.title },
+                cover = h.cover,
+            )
         }
     }
 

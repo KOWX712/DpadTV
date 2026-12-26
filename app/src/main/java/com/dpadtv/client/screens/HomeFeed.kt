@@ -25,6 +25,9 @@ import com.dpadtv.client.data.HomeBar
 import com.dpadtv.client.data.Quality
 import com.dpadtv.client.data.SearchItem
 import com.dpadtv.client.data.SourceConfig
+import com.dpadtv.client.data.episodeDisplayNames
+import com.dpadtv.client.data.episodeLabels
+import com.dpadtv.client.data.hasLongEpisodeLabels
 import com.dpadtv.client.data.toQualityItem
 import com.dpadtv.client.data.toQualityItems
 import com.dpadtv.client.databinding.DialogDescBinding
@@ -439,6 +442,9 @@ class HomeFeed(private val host: MainActivity) {
     internal fun showDetail(item: SearchItem, detail: Detail?): Unit = host.run {
         currentScreen = "detail"
         val episodes = detail?.episodes.orEmpty()
+        // 源站集名（如综艺期数）优先展示，缺失/整列同名时回退序号
+        val epLabels = episodeLabels(detail?.episodeNames.orEmpty(), episodes.size)
+        val epNames = episodeDisplayNames(detail?.episodeNames.orEmpty(), episodes.size)
         val title = detail?.info?.title?.takeIf { it.isNotEmpty() } ?: item.name
         val coverUrl = detail?.info?.cover?.takeIf { it.isNotEmpty() } ?: item.pic
 
@@ -509,6 +515,10 @@ class HomeFeed(private val host: MainActivity) {
         if (episodes.isNotEmpty()) {
             val watchedAt = formatTime(lastWatched?.positionMs ?: 0L)
             val label = when {
+                // 单集电影不拼集名（「继续观看 · HD中字 · 12:34」没信息量），与 TvHomeBridge 一致
+                resumeIndex >= 0 && episodes.size > 1 && epNames[resumeIndex].isNotEmpty() ->
+                    getString(R.string.resume_episode_named, epNames[resumeIndex], watchedAt)
+
                 resumeIndex >= 0 && episodes.size > 1 ->
                     getString(R.string.resume_episode, resumeIndex + 1, watchedAt)
 
@@ -521,7 +531,7 @@ class HomeFeed(private val host: MainActivity) {
             ).root.apply {
                 text = label
                 setOnClickListener {
-                    playFromList(episodes, resumeIndex.coerceAtLeast(0), title, coverUrl)
+                    playFromList(episodes, resumeIndex.coerceAtLeast(0), title, coverUrl, itemTitles = epNames)
                 }
             }
             primaryAction = playBtn
@@ -533,7 +543,7 @@ class HomeFeed(private val host: MainActivity) {
                 ).root.apply {
                     text = getString(R.string.play_from_start)
                     setOnClickListener {
-                        playFromList(episodes, 0, title, coverUrl, fromStart = true)
+                        playFromList(episodes, 0, title, coverUrl, fromStart = true, itemTitles = epNames)
                     }
                 }
                 binding.detailActions.addView(fromStart)
@@ -646,7 +656,8 @@ class HomeFeed(private val host: MainActivity) {
         binding.episodeSection.root.visibility = View.VISIBLE
 
         val epGrid = binding.detailEpisodeGrid
-        epGrid.numColumns = 8
+        // 长集名（综艺期数）用宽列，纯序号保持 8 列紧凑排布
+        epGrid.numColumns = if (hasLongEpisodeLabels(epLabels)) 4 else 8
         epGrid.horizontalSpacing = dp(6)
         epGrid.verticalSpacing = dp(6)
         epGrid.visibility = View.VISIBLE
@@ -673,13 +684,13 @@ class HomeFeed(private val host: MainActivity) {
                     cell = vb.root
                     label = vb.episodeNumber
                 }
-                // 只写序号：8 列时「第 12 集」太宽，标题里已经写明这是选集
-                label.text = getString(R.string.episode_number, position + 1)
+                // 源站集名优先，缺失时 epLabels 已回退为纯序号
+                label.text = epLabels[position]
                 return cell
             }
         }
         epGrid.setOnItemClickListener { _, _, position, _ ->
-            playFromList(episodes, position, title, coverUrl)
+            playFromList(episodes, position, title, coverUrl, itemTitles = epNames)
         }
 
         setScreen(binding.root, focusFirst = false)
