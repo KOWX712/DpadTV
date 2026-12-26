@@ -45,6 +45,7 @@
     <string name="other">其他</string>
     <string name="picker_title">%1$s  ·  共 %2$d 集  ·  返回键关闭</string>
     <string name="auto_play_episode">自动播放：第 %1$d 集</string>
+    <string name="auto_play_episode_named">自动播放：%1$s</string>
     <string name="live_reconnecting">直播不稳，正在重连（%1$d/8）…</string>
     <string name="vod_reconnecting">播放不稳，正在重试（%1$d/%2$d）…</string>
     <string name="decode_failed">解码失败：这个片源可能是 H.265 / 不支持的编码</string>
@@ -76,7 +77,6 @@
     <string name="reloaded">已重新加载</string>
     <string name="buffering">缓冲中…</string>
     <string name="speed_action">倍速 %1$s</string>
-    <string name="episode_number">%1$d</string>
     <string name="index_number">%1$02d</string>
     <string name="time_display">%1$s / %2$s</string>
     <string name="time_display_unknown" tools:ignore="TypographyDashes">%1$s / --:--</string>
@@ -174,6 +174,7 @@
     <string name="load_failed">加载失败</string>
     <string name="starring">主演  %1$s</string>
     <string name="resume_episode">▶   继续观看 · 第 %1$d 集 · %2$s</string>
+    <string name="resume_episode_named">▶   继续观看 · %1$s · %2$s</string>
     <string name="resume_watch">▶   继续观看 · %1$s</string>
     <string name="play">▶   播放</string>
     <string name="play_from_first">▶   从第 1 集播放</string>

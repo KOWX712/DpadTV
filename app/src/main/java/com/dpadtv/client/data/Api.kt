@@ -17,8 +17,10 @@ import java.net.URLEncoder
  *   POST /api/search {"wd","sources":[...],"filterAdult"}
  *                                                     -> {list:[{sourceName,vodId,name,pic,typeName,
  *                                                          year,area,remarks,sourceUrl,isAdult}], failures:[]}
- *   GET  /api/detail?id=<vodId>&source=<JSON 编码>     -> {episodes:[m3u8 字符串...], videoInfo:{...}}
- *        ↑ 注意 episodes 是**纯 URL 字符串数组**，不是集对象
+ *   GET  /api/detail?id=<vodId>&source=<JSON 编码>     -> {episodes:[m3u8 字符串...],
+ *                                                          episodeItems:[{name?,url}...], videoInfo:{...}}
+ *        ↑ 注意 episodes 是**纯 URL 字符串数组**，不是集对象；
+ *          episodeItems 与 episodes 一一对应，name 是源站集名（旧服务端没有这个字段）
  *   GET  /api/douban?type&tag&pageStart&pageSize       -> 豆瓣条目（首页推荐）
  *   GET  /api/source-list?url=<订阅地址>               -> {sources:[{name,url,detail,isAdult}], liveSources:[...]}
  */
@@ -89,7 +91,12 @@ data class VideoInfo(
     val actor: String,
 )
 
-data class Detail(val episodes: List<String>, val info: VideoInfo)
+data class Detail(
+    val episodes: List<String>,
+    val info: VideoInfo,
+    /** 与 episodes 一一对应的源站集名，无集名/旧服务端时对应项为空串 */
+    val episodeNames: List<String> = emptyList(),
+)
 
 data class DoubanItem(val title: String, val cover: String, val rating: String)
 
@@ -230,10 +237,23 @@ class Api(baseUrl: String, private val context: Context) {
         val root = JSONObject(readBody(open(path)))
         if (root.has("error")) throw IllegalStateException(root.optString("error"))
         val eps = root.optJSONArray("episodes") ?: JSONArray()
+        // episodeItems 与 episodes 一一对应才认集名，且 url 必须对得上，
+        // 否则宁可只显示序号，也不能把集名安到别的集上
+        val items = root.optJSONArray("episodeItems")?.takeIf { it.length() == eps.length() }
         val urls = ArrayList<String>(eps.length())
+        val names = ArrayList<String>(eps.length())
         for (i in 0 until eps.length()) {
             val v = eps.optString(i, "")
-            if (v.isNotEmpty()) urls.add(v)
+            if (v.isEmpty()) continue
+            urls.add(v)
+            val item = items?.optJSONObject(i)
+            names.add(
+                if (item != null && item.optString("url", "") == v) {
+                    item.optString("name", "").trim()
+                } else {
+                    ""
+                },
+            )
         }
         val vi = root.optJSONObject("videoInfo") ?: JSONObject()
         val info = VideoInfo(
@@ -245,7 +265,7 @@ class Api(baseUrl: String, private val context: Context) {
             area = vi.optString("area", ""),
             actor = vi.optString("actor", ""),
         )
-        return Detail(urls, info)
+        return Detail(urls, info, names)
     }
 
     /**

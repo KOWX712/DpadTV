@@ -1,5 +1,6 @@
 package com.dpadtv.client.player
 
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +12,8 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.dpadtv.client.PlayerActivity
 import com.dpadtv.client.R
+import com.dpadtv.client.data.episodeLabels
+import com.dpadtv.client.data.hasLongEpisodeLabels
 import com.dpadtv.client.ui.color
 
 /**
@@ -31,6 +34,10 @@ class EpisodePicker(private val host: PlayerActivity) {
     private lateinit var pickerGrid: GridView
     private lateinit var pickerTitle: TextView
     internal var pickerVisible = false
+
+    /** 源站集名优先、缺失回退序号；播放列表在 Activity 生命周期内不变，算一次即可 */
+    private val labels: List<String> by lazy { episodeLabels(session.itemTitles, session.urls.size) }
+    private val columns: Int get() = if (hasLongEpisodeLabels(labels)) 4 else 8
 
     /* ------------------------------------------------------------ 选集面板 */
 
@@ -56,7 +63,8 @@ class EpisodePicker(private val host: PlayerActivity) {
         panel.addView(pickerTitle)
 
         pickerGrid = GridView(host).apply {
-            numColumns = 8
+            // 长集名（综艺期数）用宽列，纯序号保持 8 列
+            numColumns = columns
             horizontalSpacing = dp(6)
             verticalSpacing = dp(6)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -73,11 +81,14 @@ class EpisodePicker(private val host: PlayerActivity) {
                         ?: TextView(host).apply {
                             gravity = Gravity.CENTER
                             textSize = 15f
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            setPadding(dp(6), 0, dp(6), 0)
                             layoutParams = android.widget.AbsListView.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT, dp(40),
                             )
                         }
-                    tv.text = host.getString(R.string.episode_number, position + 1)
+                    tv.text = labels[position]
                     // 正在播放的这一集常亮，方便一眼看到自己在哪
                     tv.setTextColor(
                         if (position == session.currentIndex) host.color(R.color.accent) else host.color(R.color.text_dim),
@@ -125,7 +136,7 @@ class EpisodePicker(private val host: PlayerActivity) {
         chrome.setActionBarVisible(false)
         pickerTitle.text = host.getString(R.string.picker_title, session.seriesTitle.ifEmpty { host.getString(R.string.episodes) }, session.urls.size)
         // 高度跟着集数走：3 集就是一行，200 集就滚动，别让空面板占满屏幕
-        val rows = ((session.urls.size + 7) / 8).coerceIn(1, 5)
+        val rows = ((session.urls.size + columns - 1) / columns).coerceIn(1, 5)
         pickerGrid.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, rows * dp(46),
         )

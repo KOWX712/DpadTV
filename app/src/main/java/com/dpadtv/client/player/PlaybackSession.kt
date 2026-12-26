@@ -40,7 +40,8 @@ class PlaybackSession(private val host: PlayerActivity) {
     internal var player: ExoPlayer? = null
 
     internal var urls: List<String> = emptyList()
-    private var itemTitles: List<String> = emptyList()
+    /** 逐项标题：直播是频道名，点播是源站集名（回退序号的集为空串） */
+    internal var itemTitles: List<String> = emptyList()
     internal var currentIndex = 0
     internal var seriesTitle = ""
     internal var baseText = ""
@@ -204,7 +205,14 @@ class PlaybackSession(private val host: PlayerActivity) {
                         // 切集时把片名闪一下：不然自动连播时用户不知道放到第几集了
                         chrome.flashTitle()
                         if (urls.size > 1 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                            toast(host.getString(R.string.auto_play_episode, currentIndex + 1))
+                            val epName = itemTitles.getOrNull(currentIndex)?.takeIf { it.isNotBlank() }
+                            toast(
+                                if (epName != null) {
+                                    host.getString(R.string.auto_play_episode_named, epName)
+                                } else {
+                                    host.getString(R.string.auto_play_episode, currentIndex + 1)
+                                },
+                            )
                         }
                     }
 
@@ -553,10 +561,16 @@ class PlaybackSession(private val host: PlayerActivity) {
     private fun currentUrl(): String = urls.getOrNull(currentIndex).orEmpty()
 
     internal fun labelFor(index: Int): String {
-        // 有逐项标题（直播的频道名 / 分集标题）时优先用它，切台后片名才会跟着变
+        // 有逐项标题（直播的频道名 / 源站集名）时优先用它，切台/切集后片名才会跟着变
         val own = itemTitles.getOrNull(index)?.takeIf { it.isNotBlank() }
         if (own != null) {
-            return if (urls.size > 1) "$own · ${index + 1}/${urls.size}" else own
+            // 点播保留剧名打头：集名（如综艺期数）单独看认不出是哪部片，历史卡片也靠它
+            val base = if (!isLive && seriesTitle.isNotEmpty() && own != seriesTitle) {
+                "$seriesTitle · $own"
+            } else {
+                own
+            }
+            return if (urls.size > 1) "$base · ${index + 1}/${urls.size}" else base
         }
         if (urls.size <= 1) return seriesTitle.ifEmpty { host.getString(R.string.now_playing) }
         return host.getString(R.string.episode_label, seriesTitle, index + 1, urls.size)
