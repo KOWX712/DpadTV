@@ -248,7 +248,8 @@ class Api(baseUrl: String, private val context: Context) {
             urls.add(v)
             val item = items?.optJSONObject(i)
             names.add(
-                if (item != null && item.optString("url", "") == v) {
+                // isNull 守卫：name 为 JSON null 时 optString 会返回字面量 "null"
+                if (item != null && !item.isNull("name") && item.optString("url", "") == v) {
                     item.optString("name", "").trim()
                 } else {
                     ""

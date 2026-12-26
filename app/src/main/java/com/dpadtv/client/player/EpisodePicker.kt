@@ -37,7 +37,7 @@ class EpisodePicker(private val host: PlayerActivity) {
 
     /** 源站集名优先、缺失回退序号；播放列表在 Activity 生命周期内不变，算一次即可 */
     private val labels: List<String> by lazy { episodeLabels(session.itemTitles, session.urls.size) }
-    private val columns: Int get() = if (hasLongEpisodeLabels(labels)) 4 else 8
+    private val columns: Int by lazy { if (hasLongEpisodeLabels(labels)) 4 else 8 }
 
     /* ------------------------------------------------------------ 选集面板 */
 

@@ -515,7 +515,8 @@ class HomeFeed(private val host: MainActivity) {
         if (episodes.isNotEmpty()) {
             val watchedAt = formatTime(lastWatched?.positionMs ?: 0L)
             val label = when {
-                resumeIndex >= 0 && epNames[resumeIndex].isNotEmpty() ->
+                // 单集电影不拼集名（「继续观看 · HD中字 · 12:34」没信息量），与 TvHomeBridge 一致
+                resumeIndex >= 0 && episodes.size > 1 && epNames[resumeIndex].isNotEmpty() ->
                     getString(R.string.resume_episode_named, epNames[resumeIndex], watchedAt)
 
                 resumeIndex >= 0 && episodes.size > 1 ->
