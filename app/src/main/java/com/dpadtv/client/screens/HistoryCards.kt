@@ -28,6 +28,7 @@ class HistoryCards(private val host: MainActivity) {
                     ?: items.firstOrNull()?.pic.orEmpty()
                 if (cover.isNotEmpty()) {
                     prefs.updateHistoryCover(h.playUrl, cover)
+                    syncTvHome()
                     withContext(Dispatchers.Main) {
                         if (currentScreen == "history") showHistoryCards()
                     }

@@ -453,6 +453,7 @@ class SettingsDialogs(private val host: MainActivity) {
                 prefs.clearHistory()
                 prefs.clearSearchHistory()
                 prefs.clearAllProgress()
+                syncTvHome()
                 toast(getString(R.string.cache_cleared, n, hist, search, progress))
                 showSetup()
             }

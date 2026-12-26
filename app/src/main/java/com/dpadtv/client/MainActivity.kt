@@ -189,11 +189,9 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    /** 历史发生变化时刷新频道与「继续观看」（写 TvProvider，必须切到 IO 线程）。 */
+    /** 历史发生变化时刷新频道与「继续观看」（写 TvProvider，切到进程级 IO 协程并串行去重）。 */
     internal fun syncTvHome() {
-        scope.launch(Dispatchers.IO) {
-            runCatching { TvHomeBridge(this@MainActivity).sync() }
-        }
+        TvHomeBridge.syncAsync(this)
     }
 
     override fun onDestroy() {
