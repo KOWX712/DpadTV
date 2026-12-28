@@ -7,8 +7,7 @@
     android:orientation="vertical"
     android:paddingLeft="40dp"
     android:paddingTop="20dp"
-    android:paddingRight="40dp"
-    android:paddingBottom="16dp">
+    android:paddingRight="40dp">
 
     <!-- topBar(select_file, back = { showSources() }) -->
     <LinearLayout
@@ -102,10 +101,12 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
         android:divider="@color/stroke"
         android:dividerHeight="@dimen/divider_height"
         android:focusable="true"
         android:focusableInTouchMode="true"
         android:listSelector="@drawable/list_selector"
+        android:paddingBottom="16dp"
         android:visibility="gone" />
 </LinearLayout>

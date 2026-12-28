@@ -619,16 +619,4 @@ class PlayerChrome(private val host: PlayerActivity) {
             String.format(java.util.Locale.US, "%d:%02d", m, s)
         }
     }
-
-    internal fun hideSystemUi() {
-        @Suppress("DEPRECATION")
-        host.window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-    }
 }

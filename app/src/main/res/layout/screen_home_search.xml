@@ -8,8 +8,7 @@
     android:orientation="vertical"
     android:paddingLeft="@dimen/pad_h"
     android:paddingTop="@dimen/pad_v"
-    android:paddingRight="@dimen/pad_h"
-    android:paddingBottom="@dimen/pad_v">
+    android:paddingRight="@dimen/pad_h">
 
     <!-- 顶栏：字标占满剩余宽度，右边是片源状态胶囊（点击进入片源管理） -->
     <LinearLayout
@@ -101,11 +100,13 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
         android:divider="@color/stroke"
         android:dividerHeight="1dp"
         android:focusable="true"
         android:focusableInTouchMode="true"
         android:listSelector="@drawable/list_selector"
+        android:paddingBottom="@dimen/pad_v"
         android:scrollbars="none"
         android:visibility="gone" />
 </LinearLayout>

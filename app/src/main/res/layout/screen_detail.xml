@@ -8,8 +8,7 @@
     android:orientation="vertical"
     android:paddingLeft="48dp"
     android:paddingTop="18dp"
-    android:paddingRight="48dp"
-    android:paddingBottom="18dp">
+    android:paddingRight="48dp">
 
     <!-- topBar：返回 + 页面名 + 右侧状态/集数 -->
     <LinearLayout
@@ -199,11 +198,13 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
         android:focusable="true"
         android:focusableInTouchMode="true"
         android:horizontalSpacing="6dp"
         android:listSelector="@drawable/list_selector"
         android:numColumns="8"
+        android:paddingBottom="18dp"
         android:scrollbars="none"
         android:verticalSpacing="6dp"
         android:visibility="gone" />

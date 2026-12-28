@@ -7,8 +7,7 @@
     android:orientation="vertical"
     android:paddingLeft="@dimen/pad_h"
     android:paddingTop="20dp"
-    android:paddingRight="@dimen/pad_h"
-    android:paddingBottom="@dimen/gap_m">
+    android:paddingRight="@dimen/pad_h">
 
     <!-- 顶栏：返回 + 页面名 + 计数 -->
     <LinearLayout
@@ -148,9 +147,11 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="@color/transparent"
+        android:clipToPadding="false"
         android:divider="@color/stroke"
         android:dividerHeight="@dimen/divider_height"
         android:focusable="true"
         android:focusableInTouchMode="true"
-        android:listSelector="@drawable/list_selector" />
+        android:listSelector="@drawable/list_selector"
+        android:paddingBottom="@dimen/gap_m" />
 </LinearLayout>

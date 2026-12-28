@@ -1,5 +1,6 @@
 package com.dpadtv.client
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -17,6 +18,9 @@ import com.dpadtv.client.player.EpisodePicker
 import com.dpadtv.client.player.PlaybackSession
 import com.dpadtv.client.player.PlayerChrome
 import com.dpadtv.client.tv.TvHomeBridge
+import com.dpadtv.client.ui.attachFullscreenInsets
+import com.dpadtv.client.ui.prepareFullscreenWindow
+import com.dpadtv.client.ui.syncSystemBars
 
 /**
  * 原生播放页（Media3 / ExoPlayer）。
@@ -81,7 +85,6 @@ class PlayerActivity : ComponentActivity() {
         session = PlaybackSession(this)
         chrome = PlayerChrome(this)
         picker = EpisodePicker(this)
-        chrome.hideSystemUi()
 
         val root = FrameLayout(this)
         root.setBackgroundColor(android.graphics.Color.BLACK)
@@ -100,7 +103,9 @@ class PlayerActivity : ComponentActivity() {
         chrome.buildViews(root)
         picker.buildPicker(root)
 
+        prepareFullscreenWindow()
         setContentView(root)
+        attachFullscreenInsets(root)
 
         // onKeyDown 里不再拦截 BACK，避免按键与手势各处理一次导致直接退出。
         onBackPressedDispatcher.addCallback(this) {
@@ -245,6 +250,21 @@ class PlayerActivity : ComponentActivity() {
 
             else -> super.onKeyDown(keyCode, event)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncSystemBars()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) syncSystemBars()
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        syncSystemBars()
     }
 
     override fun onStop() {

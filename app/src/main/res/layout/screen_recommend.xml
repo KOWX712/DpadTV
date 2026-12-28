@@ -8,8 +8,7 @@
     android:orientation="vertical"
     android:paddingLeft="@dimen/pad_h"
     android:paddingTop="@dimen/pad_v"
-    android:paddingRight="@dimen/pad_h"
-    android:paddingBottom="@dimen/pad_v">
+    android:paddingRight="@dimen/pad_h">
 
     <LinearLayout
         android:id="@+id/brandBar"
@@ -59,13 +58,15 @@
         android:id="@+id/recommendGrid"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="4dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
         android:focusable="true"
         android:focusableInTouchMode="true"
         android:horizontalSpacing="@dimen/poster_grid_h_spacing"
         android:listSelector="@drawable/list_selector"
         android:numColumns="6"
-        android:paddingTop="4dp"
+        android:paddingBottom="@dimen/pad_v"
         android:scrollbars="none"
         android:verticalSpacing="@dimen/poster_grid_v_spacing" />
 </LinearLayout>
