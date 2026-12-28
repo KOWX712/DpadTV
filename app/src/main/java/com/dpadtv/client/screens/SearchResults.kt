@@ -184,9 +184,15 @@ class SearchResults(private val host: MainActivity) {
             } else {
                 host.getString(dimensionRes)
             }
-            // chip() 的选中态强调色/文字色在 XML 里拆成两套 drawable，这里只切资源
+            // chip() 的选中态强调色/文字色在 XML 里拆成两套 drawable，这里只切资源；
+            // setBackgroundResource 会用 drawable 自带的 padding 覆盖 XML padding，需手动恢复
             setTextColor(ContextCompat.getColor(host, if (active) R.color.ink else R.color.text_dim))
+            val padL = paddingLeft
+            val padT = paddingTop
+            val padR = paddingRight
+            val padB = paddingBottom
             setBackgroundResource(if (active) R.drawable.bg_nav_tab_active else R.drawable.bg_chip)
+            setPadding(padL, padT, padR, padB)
             setOnClickListener { onClick() }
         }
     }
