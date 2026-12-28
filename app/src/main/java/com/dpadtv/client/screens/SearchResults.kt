@@ -7,11 +7,18 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.ArrayAdapter
 import android.widget.BaseAdapter
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.dpadtv.client.MainActivity
 import com.dpadtv.client.R
+import com.dpadtv.client.data.FilterOption
 import com.dpadtv.client.data.Quality
+import com.dpadtv.client.data.SearchFilterState
 import com.dpadtv.client.data.SearchItem
+import com.dpadtv.client.data.SortOrder
+import com.dpadtv.client.data.StatusFilter
+import com.dpadtv.client.data.applySearchFilters
+import com.dpadtv.client.data.buildFilterOptions
 import com.dpadtv.client.data.toQualityItems
 import com.dpadtv.client.databinding.DialogClearSearchHistoryBinding
 import com.dpadtv.client.databinding.DialogSourceFilterBinding
@@ -29,6 +36,9 @@ class SearchResults(private val host: MainActivity) {
     internal var searchDraft = ""
     internal var resultGroups: List<Pair<String, List<SearchItem>>> = emptyList()
 
+    /** 结果级筛选/排序（纯客户端过滤）；新一次搜索时重置，返回结果页时保留 */
+    internal var searchFilters = SearchFilterState()
+
     /** 搜索页热门搜索：按类型缓存，取首页排行榜前 10 条 */
     internal val hotSearchTitles = mutableMapOf<String, List<String>>()
 
@@ -41,32 +51,90 @@ class SearchResults(private val host: MainActivity) {
      */
     internal fun showResults(): Unit = host.run {
         currentScreen = "results"
-        val visible = if (sourcesManager.sourceFilter.isEmpty()) {
-            lastResults
-        } else {
-            lastResults.filter { it.sourceName == sourcesManager.sourceFilter }
-        }
-        resultGroups = visible.groupBy { it.name }.map { (title, items) -> title to items }
+        val allGroups = lastResults.groupBy { it.name }.map { (title, items) -> title to items }
+        val options = buildFilterOptions(allGroups)
+        resultGroups = applySearchFilters(allGroups, searchFilters)
 
         val binding = ScreenResultsBinding.inflate(layoutInflater)
         binding.topBarTitle.text = host.getString(R.string.search_results)
-        binding.resultsTail.text = host.getString(R.string.results_tail, resultGroups.size, visible.size)
+        binding.resultsTail.text = if (searchFilters.isActive) {
+            host.getString(
+                R.string.results_tail_filtered,
+                resultGroups.size, allGroups.size, lastResults.size
+            )
+        } else {
+            host.getString(R.string.results_tail, resultGroups.size, lastResults.size)
+        }
         binding.backButton.setOnClickListener { backFromResults() }
 
-        val filterActive = sourcesManager.sourceFilter.isNotEmpty()
-        binding.sourceFilterChip.apply {
-            text = if (sourcesManager.sourceFilter.isEmpty()) host.getString(R.string.all_sources) else host.getString(
-                R.string.source_filter_label,
-                sourcesManager.sourceFilter
-            )
-            // chip() 的选中态强调色/文字色在 XML 里拆成两套 drawable，这里只切资源
-            setTextColor(ContextCompat.getColor(host, if (filterActive) R.color.ink else R.color.text_dim))
-            setBackgroundResource(if (filterActive) R.drawable.bg_nav_tab_active else R.drawable.bg_chip)
-            setOnClickListener { pickSourceFilter() }
+        // 筛选条：未生效显示维度名，生效显示「维度：实际值」并高亮（与网页版胶囊筛选条一致）。
+        // 来源只有一个、或年份/类型一个选项都没有时该维度筛不出区别，直接隐藏。
+        bindFilterChip(
+            binding.sourceFilterChip, R.string.filter_source, searchFilters.source,
+            visible = options.sources.size > 1
+        ) { pickFilterOption(R.string.filter_source_title, R.string.all_sources, options.sources) {
+            searchFilters = searchFilters.copy(source = it)
+        } }
+        bindFilterChip(
+            binding.yearFilterChip, R.string.filter_year, searchFilters.year,
+            visible = options.years.isNotEmpty()
+        ) { pickFilterOption(R.string.filter_year_title, R.string.all_years, options.years) {
+            searchFilters = searchFilters.copy(year = it)
+        } }
+        bindFilterChip(
+            binding.typeFilterChip, R.string.filter_type, searchFilters.typeName,
+            visible = options.types.isNotEmpty()
+        ) { pickFilterOption(R.string.filter_type_title, R.string.all_types, options.types) {
+            searchFilters = searchFilters.copy(typeName = it)
+        } }
+        val statusLabel = when (searchFilters.status) {
+            StatusFilter.ALL -> ""
+            StatusFilter.COMPLETED -> host.getString(R.string.status_completed)
+            StatusFilter.ONGOING -> host.getString(R.string.status_ongoing)
+        }
+        bindFilterChip(binding.statusFilterChip, R.string.filter_status, statusLabel) {
+            pickFilterChoice(
+                R.string.filter_status_title,
+                listOf(
+                    host.getString(R.string.all_statuses),
+                    host.getString(R.string.status_completed),
+                    host.getString(R.string.status_ongoing),
+                )
+            ) { which ->
+                searchFilters = searchFilters.copy(
+                    status = StatusFilter.entries[which]
+                )
+            }
+        }
+        val sortLabel = when (searchFilters.sort) {
+            SortOrder.DEFAULT -> ""
+            SortOrder.YEAR -> host.getString(R.string.sort_year)
+            SortOrder.EPISODES -> host.getString(R.string.sort_episodes)
+        }
+        bindFilterChip(binding.sortChip, R.string.filter_sort, sortLabel) {
+            pickFilterChoice(
+                R.string.filter_sort_title,
+                listOf(
+                    host.getString(R.string.sort_default),
+                    host.getString(R.string.sort_year),
+                    host.getString(R.string.sort_episodes),
+                )
+            ) { which ->
+                searchFilters = searchFilters.copy(sort = SortOrder.entries[which])
+            }
+        }
+        binding.clearFiltersChip.apply {
+            visibility = if (searchFilters.isActive) View.VISIBLE else View.GONE
+            setOnClickListener {
+                searchFilters = SearchFilterState()
+                showResults()
+            }
         }
         binding.searchAgainButton.setOnClickListener { showHome() }
 
-        binding.noResultsHint.hintText.text = host.getString(R.string.no_results)
+        binding.noResultsHint.hintText.text = host.getString(
+            if (searchFilters.isActive) R.string.no_filtered_results else R.string.no_results
+        )
 
         if (resultGroups.isEmpty()) {
             binding.noResultsHint.root.visibility = View.VISIBLE
@@ -97,23 +165,70 @@ class SearchResults(private val host: MainActivity) {
         binding.resultsGrid.requestFocus()
     }
 
-    /** 来源筛选：多源搜同一部片时，先把结果收窄到一个采集站 */
-    internal fun pickSourceFilter(): Unit = host.run {
-        val names = listOf(host.getString(R.string.all_sources)) + lastResults.map { it.sourceName }.distinct().sorted()
-        val dialogBinding = DialogSourceFilterBinding.inflate(layoutInflater)
-        dialogBinding.sourceFilterList.adapter =
-            ArrayAdapter(this, R.layout.item_text_row, R.id.textRow, names)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(host.getString(R.string.filter_source_title))
-            .setView(dialogBinding.root)
-            .show()
-        dialogBinding.sourceFilterList.setOnItemClickListener { _, _, which, _ ->
-            sourcesManager.sourceFilter = if (which == 0) "" else names[which]
-            // setItems() 点选后会自动关掉弹窗，这里手动补上同样的行为
-            dialog.dismiss()
-            showResults()
+    /** 筛选 chip 的统一外观：生效时高亮并显示实际值，未生效只显示维度名 */
+    private fun bindFilterChip(
+        chip: TextView,
+        dimensionRes: Int,
+        valueLabel: String,
+        visible: Boolean = true,
+        onClick: () -> Unit,
+    ) {
+        val active = valueLabel.isNotEmpty()
+        chip.apply {
+            visibility = if (visible) View.VISIBLE else View.GONE
+            text = if (active) {
+                host.getString(
+                    R.string.filter_chip_label,
+                    host.getString(dimensionRes), valueLabel
+                )
+            } else {
+                host.getString(dimensionRes)
+            }
+            // chip() 的选中态强调色/文字色在 XML 里拆成两套 drawable，这里只切资源；
+            // setBackgroundResource 会用 drawable 自带的 padding 覆盖 XML padding，需手动恢复
+            setTextColor(ContextCompat.getColor(host, if (active) R.color.ink else R.color.text_dim))
+            val padL = paddingLeft
+            val padT = paddingTop
+            val padR = paddingRight
+            val padB = paddingBottom
+            setBackgroundResource(if (active) R.drawable.bg_nav_tab_active else R.drawable.bg_chip)
+            setPadding(padL, padT, padR, padB)
+            setOnClickListener { onClick() }
         }
     }
+
+    /** 带计数的维度（来源/年份/类型）：第一项为「全部…」，选中后回写空串 */
+    private fun pickFilterOption(
+        titleRes: Int,
+        allLabelRes: Int,
+        options: List<FilterOption>,
+        apply: (String) -> Unit,
+    ) {
+        val labels = listOf(host.getString(allLabelRes)) + options.map {
+            host.getString(R.string.filter_option_count, it.value, it.count)
+        }
+        pickFilterChoice(titleRes, labels) { which ->
+            apply(if (which == 0) "" else options[which - 1].value)
+        }
+    }
+
+    /** 筛选弹窗：单选列表，点选后关弹窗并按新条件重建结果页 */
+    private fun pickFilterChoice(titleRes: Int, labels: List<String>, apply: (Int) -> Unit): Unit =
+        host.run {
+            val dialogBinding = DialogSourceFilterBinding.inflate(layoutInflater)
+            dialogBinding.sourceFilterList.adapter =
+                ArrayAdapter(this, R.layout.item_text_row, R.id.textRow, labels)
+            val dialog = AlertDialog.Builder(this)
+                .setTitle(host.getString(titleRes))
+                .setView(dialogBinding.root)
+                .show()
+            dialogBinding.sourceFilterList.setOnItemClickListener { _, _, which, _ ->
+                apply(which)
+                // setItems() 点选后会自动关掉弹窗，这里手动补上同样的行为
+                dialog.dismiss()
+                showResults()
+            }
+        }
 
     internal fun resultsAdapter(): BaseAdapter = object : BaseAdapter() {
         override fun getCount() = resultGroups.size
@@ -239,6 +354,8 @@ class SearchResults(private val host: MainActivity) {
                 showHome()
             } else {
                 searchDraft = ""
+                // 新一次搜索从全部结果看起，上一轮的筛选不带过来（与网页版一致）
+                searchFilters = SearchFilterState()
                 toast(host.getString(R.string.results_found, result.items.size, failedNote))
                 showResults()
             }

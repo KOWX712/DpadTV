@@ -27,9 +27,6 @@ import kotlinx.coroutines.withContext
 
 class SourcesManager(private val host: MainActivity) {
 
-    /** 只看某个采集站的结果；搜索结果页也要读，故为 internal */
-    internal var sourceFilter = ""
-
     /**
      * 片源列表的 adapter / 控件引用。
      *
