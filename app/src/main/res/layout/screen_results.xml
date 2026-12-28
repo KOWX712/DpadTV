@@ -47,7 +47,7 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- 横向工具栏：来源筛选 chip + 重新搜索按钮，放进滚动容器避免被挤出屏幕 -->
+    <!-- 横向工具栏：筛选/排序 chip + 重新搜索按钮，放进滚动容器避免被挤出屏幕 -->
     <HorizontalScrollView
         android:id="@+id/filterBarScroll"
         android:layout_width="match_parent"
@@ -72,6 +72,54 @@
                 android:layout_marginEnd="8dp"
                 android:focusable="true"
                 android:focusableInTouchMode="true" />
+
+            <TextView
+                android:id="@+id/yearFilterChip"
+                style="@style/Control.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/chip_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true" />
+
+            <TextView
+                android:id="@+id/typeFilterChip"
+                style="@style/Control.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/chip_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true" />
+
+            <TextView
+                android:id="@+id/statusFilterChip"
+                style="@style/Control.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/chip_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true" />
+
+            <TextView
+                android:id="@+id/sortChip"
+                style="@style/Control.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/chip_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true" />
+
+            <!-- 有筛选生效时才显示，一键回到全部结果 -->
+            <TextView
+                android:id="@+id/clearFiltersChip"
+                style="@style/Control.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/chip_height"
+                android:layout_marginEnd="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:text="@string/clear_filters"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/searchAgainButton"
